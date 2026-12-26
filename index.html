@@ -479,6 +479,7 @@ function renderSection(sec){
   if(fn)fn(main);
 }
 </script>
+
 <script>
 /* ================================================================
    PARTE 2: MÓDULOS COMPLETOS + REPORTES + AUDITORÍA + COMPRAS FULL
@@ -1631,7 +1632,7 @@ function renderTablaCompras(){
   if(l.length===0){tb.innerHTML='<tr><td colspan="12" class="empty-state"><i class="fas fa-inbox"></i>Sin compras</td></tr>';return;}
   tb.innerHTML=l.slice(0,500).map(c=>{
     const tasa=parseFloat(STATE.config.tasaBCV)||0;
-    return `<tr><td>${fmtFecha(c.fechaHora)}</td><td>${c.proveedor||'-'}</td><td><strong>${c.codigo||'-'}</strong></td><td>${c.producto||'-'}</td><td>${c.modelo||'-'}</td><td><strong>${c.acciones||c.numeroCaja||'-'}</strong></td><td>${c.cantidad||0}</td><td>${fmtUSD(c.costoUSD)}</td><td>${fmtUSD(c.precioVentaUSD)}</td><td>${fmtBs((c.precioVentaUSD||0)*tasa)}</td><td>${fmtUSD(c.total)}</td><td>${puede('compras','eliminar')?`<button class="btn btn-sm btn-danger" onclick="eliminarCompra('${c.id}')"><i class="fas fa-trash"></i></button>`:''}</td></tr>`;
+    return `<tr><td>${fmtFecha(c.fechaHora)}</td><td>${c.proveedor||'-'}</td><td><strong>${c.codigo||'-'}</strong></td><td>${c.nombre||c.producto||'-'}</td><td>${c.modelo||'-'}</td><td><strong>${c.acciones||c.numeroCaja||'-'}</strong></td><td>${c.cantidad||0}</td><td>${fmtUSD(c.costoUSD)}</td><td>${fmtUSD(c.precioVentaUSD)}</td><td>${fmtBs((c.precioVentaUSD||0)*tasa)}</td><td>${fmtUSD(c.total)}</td><td>${puede('compras','eliminar')?`<button class="btn btn-sm btn-danger" onclick="eliminarCompra('${c.id}')"><i class="fas fa-trash"></i></button>`:''}</td></tr>`;
   }).join('');
 }
 function openNuevaCompra(){
@@ -1667,7 +1668,6 @@ function openNuevaCompra(){
     <button class="btn btn-secondary" onclick="closeModal('modalGeneric')">Cancelar</button>
     <button class="btn btn-primary" onclick="guardarCompra()"><i class="fas fa-save"></i> Guardar Compra</button>
   </div>`;
-  // Autocompletar cuando el código coincide con un producto existente
   document.getElementById('compCodigo').addEventListener('change',function(){
     const c=normCodigo(this.value);
     const p=STATE.productos.find(x=>normCodigo(x.codigo)===c);
