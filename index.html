@@ -122,6 +122,20 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand-or
 .chart-card h4{font-size:.9rem;color:var(--brand-black);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
 .chart-card select{font-size:.76rem;padding:4px 8px;width:auto;}
 .chart-box{position:relative;height:260px;}
+
+/* Lista de productos en modal Nueva Venta */
+.venta-items-list{max-height:360px;overflow-y:auto;border:1px solid var(--brand-border);border-radius:8px;padding:8px;background:#fff;}
+.venta-item-row{display:flex;align-items:flex-start;gap:12px;padding:10px 8px;border-bottom:1px solid #eee;text-align:left;}
+.venta-item-row:last-child{border-bottom:none;}
+.venta-item-row:hover{background:#fafafb;}
+.venta-item-row input.vchk{width:18px;height:18px;margin-top:3px;flex-shrink:0;cursor:pointer;}
+.venta-item-info{flex:1;min-width:0;text-align:left;}
+.venta-item-cod{font-size:.9rem;color:var(--brand-black);line-height:1.35;word-break:break-word;white-space:normal;}
+.venta-item-meta{font-size:.78rem;color:#6b6b6b;margin-top:4px;display:flex;flex-wrap:wrap;gap:6px;}
+.venta-item-qty{display:flex;flex-direction:column;align-items:center;flex-shrink:0;width:78px;}
+.venta-item-qty label{font-size:.68rem;color:#888;margin-bottom:2px;font-weight:600;}
+.venta-item-qty input.vqty{width:70px;text-align:center;padding:6px 4px;}
+
 @media(max-width:768px){.main-wrap{flex-direction:column;}.sidebar{width:100%;flex-direction:row;overflow-x:auto;padding:8px;gap:5px;border-bottom:3px solid var(--brand-orange);}.sidebar .nav-item{padding:9px 12px;font-size:.76rem;white-space:nowrap;border-left:none;border-bottom:3px solid transparent;border-radius:6px;}.sidebar .nav-item.active{border-left:none;border-bottom-color:var(--brand-orange);}.sidebar .nav-group{display:none;}.content{padding:12px;}.cards-grid{grid-template-columns:1fr 1fr;gap:10px;}.form-group{min-width:100%;}}
 </style>
 </head>
@@ -173,8 +187,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand-or
 /* ================================================================
    PARTE 1: NÚCLEO
    ================================================================ */
-const STORAGE_KEY='jojInventario_v7';
-const LOGIN_CACHE_KEY='jojLoginCache_v7';
+const STORAGE_KEY='jojInventario_v9';
+const LOGIN_CACHE_KEY='jojLoginCache_v9';
 const PASS_SALT='JOJ2025_SALT_v1';
 
 const STATE={
@@ -202,6 +216,7 @@ const FIRESTORE_DOC_PATH={coleccion:'sistema',documento:'datos'};
 let FB={app:null,db:null,activo:false,unsubscribe:null,ultimaSync:null,guardando:false};
 let importDataTemp=[]; let importEsSoloStock=false; let currentHeaders=[];
 const CHARTS={};
+window._ventaSel={};
 
 function uid(p){if(window.crypto&&crypto.randomUUID)return (p||'id')+'_'+crypto.randomUUID();return (p||'id')+'_'+Date.now()+'_'+Math.random().toString(36).substr(2,9);}
 function toast(msg,tipo='info'){
@@ -213,7 +228,14 @@ function toast(msg,tipo='info'){
   setTimeout(()=>{t.style.opacity='0';t.style.transition='opacity .3s';setTimeout(()=>t.remove(),300);},4500);
 }
 function showLoader(b,txt){const el=document.getElementById('loader');if(b){document.getElementById('loaderText').textContent=txt||'Cargando...';el.classList.add('show');}else el.classList.remove('show');}
-function closeModal(id){document.getElementById(id).classList.remove('show');}
+function closeModal(id){
+  document.getElementById(id).classList.remove('show');
+  if(id==='modalGeneric'){
+    const mBox=document.querySelector('#modalGeneric .modal-box');
+    if(mBox) mBox.style.maxWidth='560px';
+    window._ventaSel={};
+  }
+}
 function openModal(id){document.getElementById(id).classList.add('show');}
 function fmtUSD(n){return '$'+(parseFloat(n)||0).toFixed(2);}
 function fmtBs(n){return 'Bs '+(parseFloat(n)||0).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2});}
@@ -223,6 +245,7 @@ function hoyFecha(){return new Date().toISOString().split('T')[0];}
 function normalizarHeader(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[`´]/g,'').toUpperCase().trim().replace(/\s+/g,' ');}
 function normTxt(s){return String(s||'').trim().toUpperCase();}
 function normCodigo(s){return String(s||'').trim().toUpperCase();}
+function normSearch(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
 
 /* Seguridad SHA-256 */
 async function hashPassword(txt){const buf=new TextEncoder().encode(PASS_SALT+'|'+txt);const hash=await crypto.subtle.digest('SHA-256',buf);return 'sha_'+Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,'0')).join('');}
@@ -391,7 +414,7 @@ function renderSection(sec){
 
 <script>
 /* ================================================================
-   PARTE 2: MÓDULOS + DASHBOARD CON GRÁFICAS MANIPULABLES
+   PARTE 2: MÓDULOS + DASHBOARD + VENTAS COMPLETO
    ================================================================ */
 
 /* ---------- DASHBOARD CON GRÁFICAS ---------- */
@@ -462,24 +485,18 @@ function renderDashboard(main){
   setTimeout(actualizarGraficas,100);
 }
 function _rangoFechas(tipo){
-  const ahora=new Date();
-  const hoy=hoyFecha();
+  const ahora=new Date();const hoy=hoyFecha();
   if(tipo==='hoy')return {d1:hoy,d2:hoy};
   if(tipo==='mes'){const d1=`${ahora.getFullYear()}-${String(ahora.getMonth()+1).padStart(2,'0')}-01`;return {d1,d2:hoy};}
   if(tipo==='7'||tipo==='15'||tipo==='30'){
-    const n=parseInt(tipo);
-    const desde=new Date(ahora);desde.setDate(desde.getDate()-(n-1));
+    const n=parseInt(tipo);const desde=new Date(ahora);desde.setDate(desde.getDate()-(n-1));
     return {d1:desde.toISOString().slice(0,10),d2:hoy};
   }
   return {d1:hoy,d2:hoy};
 }
 function _ventasEnRango(tipo){
   const {d1,d2}=_rangoFechas(tipo);
-  return STATE.ventas.filter(v=>{
-    if(v.estado==='cancelada')return false;
-    const f=(v.fechaHora||'').slice(0,10);
-    return f>=d1&&f<=d2;
-  });
+  return STATE.ventas.filter(v=>{if(v.estado==='cancelada')return false;const f=(v.fechaHora||'').slice(0,10);return f>=d1&&f<=d2;});
 }
 function actualizarGraficas(){
   if(!window.Chart)return;
@@ -488,11 +505,9 @@ function actualizarGraficas(){
   Chart.defaults.font.family="'Segoe UI',Tahoma,sans-serif";
   Chart.defaults.color='#2b2b2b';
 
-  // 1) Ventas por día
   const dias=parseInt(elDias.value||'7');
   const {d1}=_rangoFechas(String(dias));
-  const labels=[];const data=[];const dataBs=[];
-  const mapDia={};
+  const labels=[];const data=[];const dataBs=[];const mapDia={};
   _ventasEnRango(String(dias)).forEach(v=>{
     const f=(v.fechaHora||'').slice(0,10);
     mapDia[f]=mapDia[f]||{usd:0,bs:0};
@@ -510,7 +525,6 @@ function actualizarGraficas(){
   const ctx1=document.getElementById('chVentasDia').getContext('2d');
   CHARTS.vd=new Chart(ctx1,{type:'line',data:{labels,datasets:[{label:'USD',data,borderColor:'#e85a1a',backgroundColor:'rgba(232,90,26,.12)',fill:true,tension:.3,pointRadius:3},{label:'Bs',data:dataBs,borderColor:'#3b7ea1',backgroundColor:'rgba(59,126,161,.08)',fill:false,tension:.3,pointRadius:2,yAxisID:'y1'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},scales:{y:{beginAtZero:true,title:{display:true,text:'USD'}},y1:{beginAtZero:true,position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'Bs'}}}}});
 
-  // 2) Ventas por método
   const rangoMet=document.getElementById('chMetodoRango').value||'mes';
   const porMet={};
   _ventasEnRango(rangoMet).forEach(v=>{const k=v.metodoPago||'Otro';porMet[k]=(porMet[k]||0)+(parseFloat(v.totalUSD)||0);});
@@ -519,7 +533,6 @@ function actualizarGraficas(){
   const ctx2=document.getElementById('chMetodo').getContext('2d');
   CHARTS.met=new Chart(ctx2,{type:'doughnut',data:{labels:metLabels.length?metLabels:['Sin ventas'],datasets:[{data:metData.length?metData:[1],backgroundColor:colores.slice(0,Math.max(metLabels.length,1))}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:ctx=>{const v=ctx.raw||0;return `${ctx.label}: ${fmtUSD(v)}`;}}}}}});
 
-  // 3) Ventas por vendedor
   const rangoV=document.getElementById('chVendRango').value||'mes';
   const porV={};
   _ventasEnRango(rangoV).forEach(v=>{const k=v.vendedorNombre||'Desconocido';porV[k]=(porV[k]||0)+(parseFloat(v.totalUSD)||0);});
@@ -527,7 +540,6 @@ function actualizarGraficas(){
   const ctx3=document.getElementById('chVendedor').getContext('2d');
   CHARTS.vend=new Chart(ctx3,{type:'bar',data:{labels:vLabels.length?vLabels:['Sin datos'],datasets:[{label:'USD',data:vData.length?vData:[0],backgroundColor:'#7b5ea7'}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{beginAtZero:true}}}});
 
-  // 4) Top productos
   const nTop=parseInt(document.getElementById('chTopN').value||'10');
   const conteo={};
   _ventasEnRango('30').forEach(v=>(v.items||[]).forEach(it=>{const k=it.codigo||it.descripcion;conteo[k]=conteo[k]||{nombre:it.descripcion,cant:0};conteo[k].cant+=parseFloat(it.cantidad)||0;}));
@@ -535,14 +547,12 @@ function actualizarGraficas(){
   const ctx4=document.getElementById('chTopProd').getContext('2d');
   CHARTS.top=new Chart(ctx4,{type:'bar',data:{labels:top.length?top.map(t=>t[1].nombre.substring(0,28)):['Sin datos'],datasets:[{label:'Cantidad',data:top.length?top.map(t=>t[1].cant):[0],backgroundColor:'#d97706'}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{beginAtZero:true}}}});
 
-  // 5) Estado del inventario
   const normal=STATE.productos.filter(p=>{const s=parseFloat(p.stock)||0;const m=parseFloat(p.stockMinimo)||3;return s>m;}).length;
   const bajo=STATE.productos.filter(p=>{const s=parseFloat(p.stock)||0;const m=parseFloat(p.stockMinimo)||3;return s>0&&s<=m;}).length;
   const agotado=STATE.productos.filter(p=>(parseFloat(p.stock)||0)===0).length;
   const ctx5=document.getElementById('chStock').getContext('2d');
   CHARTS.stock=new Chart(ctx5,{type:'doughnut',data:{labels:['Normal','Stock bajo','Agotado'],datasets:[{data:[normal,bajo,agotado],backgroundColor:['#2d8a5c','#d97706','#c0392b']}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}});
 
-  // 6) Stock crítico
   const crit=STATE.productos.filter(p=>(parseFloat(p.stock)||0)<=(parseFloat(p.stockMinimo)||3)).sort((a,b)=>(parseFloat(a.stock)||0)-(parseFloat(b.stock)||0)).slice(0,10);
   const ctx6=document.getElementById('chCritico').getContext('2d');
   CHARTS.crit=new Chart(ctx6,{type:'bar',data:{labels:crit.length?crit.map(p=>(p.nombre||'').substring(0,22)):['Sin datos'],datasets:[{label:'Stock',data:crit.length?crit.map(p=>parseFloat(p.stock)||0):[0],backgroundColor:crit.map(p=>((parseFloat(p.stock)||0)===0?'#c0392b':'#d97706'))}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{beginAtZero:true}}}});
@@ -819,7 +829,7 @@ async function confirmarImportacion(){
 async function borrarEImportar(){if(!esAdminPrincipal()){toast('Solo Admin Principal','error');return;}document.getElementById('confirmText').innerHTML='<strong style="color:#c0392b;">Se borrarán TODOS los productos y movimientos</strong><br>¿Continuar?';document.getElementById('confirmBtn').onclick=async()=>{showLoader(true,'Vaciando...');STATE.productos=[];STATE.movimientos=[];await guardarTodo();closeModal('modalConfirm');toast('Inventario vaciado','info');showLoader(false);renderSection('importar');};openModal('modalConfirm');}
 async function reemplazarTodoConExcel(evt){if(!esAdminPrincipal()){toast('Solo Admin Principal','error');evt.target.value='';return;}const f=evt.target.files[0];if(!f){return;}if(!confirm('Se borrarán TODOS los productos y movimientos. ¿Continuar?')){evt.target.value='';return;}showLoader(true,'Vaciando...');STATE.productos=[];STATE.movimientos=[];await guardarTodo();showLoader(false);const fakeEvt={target:{files:[f],value:''}};importarExcel(fakeEvt);evt.target.value='';}
 
-/* ---------- VENTAS ---------- */
+/* ---------- VENTAS (MODAL AMPLIO + FACTURA COMPLETA) ---------- */
 function renderVentas(main){
   if(!puede('ventas','ver')){main.innerHTML='<div class="section active"><div class="empty-state"><i class="fas fa-lock"></i>Sin permiso</div></div>';return;}
   const hoy=hoyFecha();const vh=STATE.ventas.filter(v=>v.fechaHora&&v.fechaHora.startsWith(hoy)&&v.estado!=='cancelada');const thUSD=vh.reduce((s,v)=>s+(parseFloat(v.totalUSD)||0),0);
@@ -831,66 +841,277 @@ function renderVentas(main){
     <select id="ventaEstado" onchange="renderTablaVentas()"><option value="">Todos</option><option value="ok">Activas</option><option value="cancelada">Canceladas</option></select>
     <button class="btn btn-success btn-sm" onclick="exportarVentasExcel()"><i class="fas fa-file-excel"></i> Excel</button>
   </div>
-  <div class="table-wrap"><table><thead><tr><th>N° Factura</th><th>Fecha</th><th>Cliente</th><th>Vendedor</th><th>Total USD</th><th>Total Bs</th><th>Método</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="tbodyVentas"></tbody></table></div></div>`;
+  <div class="table-wrap"><table><thead><tr><th>N° Factura</th><th>Fecha</th><th>Cliente</th><th>Vendedor</th><th>Total USD / Bs</th><th>Método</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="tbodyVentas"></tbody></table></div></div>`;
   renderTablaVentas();
 }
 function renderTablaVentas(){
   const tb=document.getElementById('tbodyVentas');if(!tb)return;
   const f=(document.getElementById('ventaBusca')?.value||'').toLowerCase();const es=document.getElementById('ventaEstado')?.value||'';
   let l=[...STATE.ventas].sort((a,b)=>new Date(b.fechaHora)-new Date(a.fechaHora));
-  l=l.filter(v=>{if(f&&!(v.cliente||'').toLowerCase().includes(f)&&!(v.vendedorNombre||'').toLowerCase().includes(f)&&!(v.numeroFactura||'').toLowerCase().includes(f))return false;if(es==='ok'&&v.estado==='cancelada')return false;if(es==='cancelada'&&v.estado!=='cancelada')return false;return true;});
-  if(l.length===0){tb.innerHTML='<tr><td colspan="9" class="empty-state"><i class="fas fa-inbox"></i>Sin ventas</td></tr>';return;}
-  tb.innerHTML=l.slice(0,500).map(v=>{const cancelable=v.estado!=='cancelada'&&(Date.now()-new Date(v.fechaHora).getTime())<5*60*1000&&puede('ventas','cancelar5min')&&(v.vendedor===STATE.user.usuario||esAdmin());return `<tr><td><strong>${v.numeroFactura||'-'}</strong><br><small>Ctrl: ${v.numeroControl||'--'}</small></td><td>${fmtFecha(v.fechaHora)}</td><td>${v.cliente||'-'}</td><td>${v.vendedorNombre||'-'}</td><td>${fmtUSD(v.totalUSD)}</td><td>${fmtBs(v.totalBs)}</td><td>${v.metodoPago||'-'}</td><td><span class="badge ${v.estado==='cancelada'?'badge-red':'badge-green'}">${(v.estado||'ok').toUpperCase()}</span></td><td><button class="btn btn-sm btn-primary" onclick="verVenta('${v.id}')"><i class="fas fa-eye"></i></button>${cancelable?`<button class="btn btn-sm btn-danger" onclick="cancelarVenta('${v.id}')"><i class="fas fa-times"></i></button>`:''}</td></tr>`;}).join('');
+  l=l.filter(v=>{
+    const nombre=(v.cliente||`${v.nombre||''} ${v.apellido||''}`).toLowerCase();
+    if(f&&!nombre.includes(f)&&!(v.vendedorNombre||'').toLowerCase().includes(f)&&!(v.numeroFactura||'').toLowerCase().includes(f)&&!(v.telefono||'').toLowerCase().includes(f))return false;
+    if(es==='ok'&&v.estado==='cancelada')return false;if(es==='cancelada'&&v.estado!=='cancelada')return false;return true;
+  });
+  if(l.length===0){tb.innerHTML='<tr><td colspan="8" class="empty-state"><i class="fas fa-inbox"></i>Sin ventas</td></tr>';return;}
+  tb.innerHTML=l.slice(0,500).map(v=>{
+    const cancelable=v.estado!=='cancelada'&&(Date.now()-new Date(v.fechaHora).getTime())<5*60*1000&&puede('ventas','cancelar5min')&&(v.vendedor===STATE.user.usuario||esAdmin());
+    const nombre=v.cliente||`${v.nombre||''} ${v.apellido||''}`.trim()||'-';
+    return `<tr>
+      <td><strong>${v.numeroFactura||'-'}</strong><br><small>Ctrl: ${v.numeroControl||'--'}</small></td>
+      <td>${fmtFecha(v.fechaHora)}</td>
+      <td>${nombre}<br><small>${v.rif||''}${v.telefono?' · '+v.telefono:''}</small></td>
+      <td>${v.vendedorNombre||'-'}</td>
+      <td><strong>${fmtUSD(v.totalUSD)}</strong><br><small>${fmtBs(v.totalBs)}</small></td>
+      <td>${v.metodoPago||'-'}</td>
+      <td><span class="badge ${v.estado==='cancelada'?'badge-red':'badge-green'}">${(v.estado||'ok').toUpperCase()}</span></td>
+      <td><button class="btn btn-sm btn-primary" onclick="verVenta('${v.id}')"><i class="fas fa-eye"></i></button>${cancelable?`<button class="btn btn-sm btn-danger" onclick="cancelarVenta('${v.id}')"><i class="fas fa-times"></i></button>`:''}</td>
+    </tr>`;
+  }).join('');
 }
 function openNuevaVenta(){
   if(!puede('ventas','crear')){toast('Sin permiso','error');return;}
-  if(STATE.productos.length===0){toast('No hay productos','warning');return;}
+  if(STATE.productos.length===0){toast('No hay productos en inventario','warning');return;}
+  window._ventaSel={};
+  const mBox=document.querySelector('#modalGeneric .modal-box');
+  if(mBox) mBox.style.maxWidth='940px';
   document.getElementById('modalGenericTitle').textContent='Nueva Venta';
-  document.getElementById('modalGenericBody').innerHTML=`<div class="form-row"><div class="form-group"><label>Cliente</label><input type="text" id="vCliente" list="listaClientes" placeholder="Nombre o RIF"><datalist id="listaClientes">${STATE.clientes.map(c=>`<option value="${c.nombre}">`).join('')}</datalist></div><div class="form-group"><label>Método de pago</label><select id="vMetodo"><option>Efectivo USD</option><option>Efectivo Bs</option><option>Pago Móvil</option><option>Transferencia</option><option>Zelle</option><option>Punto de Venta</option></select></div></div>
-  <div class="form-row"><div class="form-group full"><label>Buscar producto</label><input type="text" id="vBuscaProd" placeholder="Código o nombre..." oninput="filtrarProdVenta()"></div></div>
-  <div class="form-row"><div class="form-group full"><label>Productos</label><div id="vItems" style="max-height:250px;overflow-y:auto;border:1px solid var(--brand-border);border-radius:7px;padding:10px;"></div></div></div>
-  <div class="info-box" id="vTotales" style="margin-top:10px;"><div style="display:flex;justify-content:space-between;"><span>Subtotal:</span><strong id="vSub">$0.00</strong></div><div style="display:flex;justify-content:space-between;"><span>IVA (${STATE.config.iva}%):</span><strong id="vIva">$0.00</strong></div><div style="display:flex;justify-content:space-between;font-size:1.1rem;margin-top:6px;"><span>Total USD:</span><strong id="vTotalUSD">$0.00</strong></div><div style="display:flex;justify-content:space-between;"><span>Total Bs:</span><strong id="vTotalBs">Bs 0.00</strong></div></div>
-  <div id="vMsg" class="login-msg"></div><div class="modal-foot" style="padding:15px 0 0;border-top:1px solid #eaeef2;"><button class="btn btn-secondary" onclick="closeModal('modalGeneric')">Cancelar</button><button class="btn btn-success" onclick="guardarVenta()"><i class="fas fa-save"></i> Registrar Venta</button></div>`;
-  filtrarProdVenta();openModal('modalGeneric');
+  document.getElementById('modalGenericBody').innerHTML=`
+  <div class="form-row">
+    <div class="form-group"><label>Nombre *</label><input type="text" id="vClienteNombre" placeholder="Ej: Juan"></div>
+    <div class="form-group"><label>Apellido *</label><input type="text" id="vClienteApellido" placeholder="Ej: Pérez"></div>
+    <div class="form-group"><label>Cédula / RIF</label><input type="text" id="vClienteRif" placeholder="Ej: V-12345678"></div>
+  </div>
+  <div class="form-row">
+    <div class="form-group"><label>Dirección corta</label><input type="text" id="vClienteDir" placeholder="Ej: Av. Principal, C.C. Central, Local 4"></div>
+    <div class="form-group"><label>Teléfono *</label><input type="text" id="vClienteTel" placeholder="Ej: 0414-1234567"></div>
+    <div class="form-group"><label>Método de pago</label><select id="vMetodo"><option>Efectivo USD</option><option>Efectivo Bs</option><option>Pago Móvil</option><option>Transferencia</option><option>Zelle</option><option>Punto de Venta</option></select></div>
+  </div>
+  <div class="form-row">
+    <div class="form-group full">
+      <label>Buscar producto <small style="font-weight:400;color:#888;">(escribe código, descripción o modelo)</small></label>
+      <input type="text" id="vBuscaProd" autocomplete="off" placeholder="Escribe al menos 1 letra o código..." oninput="filtrarProdVenta()">
+    </div>
+  </div>
+  <div class="form-row">
+    <div class="form-group full">
+      <label>Productos seleccionados / resultados</label>
+      <div id="vItems" class="venta-items-list"></div>
+    </div>
+  </div>
+  <div class="info-box" id="vTotales" style="margin-top:12px;padding:16px 20px;">
+    <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Subtotal USD:</span><strong id="vSub">$0.00</strong></div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>IVA (${STATE.config.iva}%) USD:</span><strong id="vIva">$0.00</strong></div>
+    <div style="display:flex;justify-content:space-between;font-size:1.15rem;margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;"><span>Total USD:</span><strong id="vTotalUSD">$0.00</strong></div>
+    <div style="display:flex;justify-content:space-between;"><span>Total Bs:</span><strong id="vTotalBs">Bs 0.00</strong></div>
+    <div style="display:flex;justify-content:space-between;font-size:.82rem;color:#6b6b6b;"><span>Tasa BCV aplicada:</span><strong id="vTasa">--</strong></div>
+  </div>
+  <div id="vMsg" class="login-msg"></div>
+  <div class="modal-foot" style="padding:15px 0 0;border-top:1px solid #eaeef2;">
+    <button class="btn btn-secondary" onclick="closeModal('modalGeneric')">Cancelar</button>
+    <button class="btn btn-success" onclick="guardarVenta()"><i class="fas fa-save"></i> Registrar Venta</button>
+  </div>`;
+  document.getElementById('vItems').innerHTML='<div class="empty-state" style="padding:24px 10px;"><i class="fas fa-search"></i>Escribe en el buscador para encontrar un producto...</div>';
+  openModal('modalGeneric');
+  setTimeout(()=>{const el=document.getElementById('vBuscaProd');if(el)el.focus();},100);
 }
 function filtrarProdVenta(){
-  const f=(document.getElementById('vBuscaProd')?.value||'').toLowerCase();const cont=document.getElementById('vItems');if(!cont)return;
-  const lista=STATE.productos.filter(p=>(parseFloat(p.stock)||0)>0).filter(p=>!f||(p.codigo||'').toLowerCase().includes(f)||(p.nombre||'').toLowerCase().includes(f)).slice(0,100);
-  cont.innerHTML=lista.length===0?'<div class="empty-state">Sin productos</div>':lista.map(p=>`<div style="display:flex;gap:8px;align-items:center;padding:6px;border-bottom:1px solid #eee;"><input type="checkbox" class="vchk" data-id="${p.id}" onchange="recalcVenta()"><div style="flex:1;"><strong>${p.codigo}</strong> - ${p.nombre}<br><small>Stock: ${p.stock} | ${fmtUSD(p.precioVentaUSD)}</small></div><input type="number" class="vqty" data-id="${p.id}" min="1" value="1" style="width:70px;" oninput="recalcVenta()" disabled></div>`).join('');
+  const input=document.getElementById('vBuscaProd');
+  const cont=document.getElementById('vItems');if(!cont)return;
+  const raw=(input?.value||'').trim();
+  const f=normSearch(raw);
+  if(!f){
+    cont.innerHTML='<div class="empty-state" style="padding:24px 10px;"><i class="fas fa-search"></i>Escribe en el buscador para encontrar un producto...</div>';
+    recalcVenta();return;
+  }
+  const lista=STATE.productos.filter(p=>(parseFloat(p.stock)||0)>0)
+    .filter(p=>normSearch(p.codigo).includes(f)||normSearch(p.nombre).includes(f)||normSearch(p.modelo).includes(f))
+    .slice(0,30);
+  if(lista.length===0){
+    cont.innerHTML='<div class="empty-state" style="padding:24px 10px;"><i class="fas fa-box-open"></i>No se encontraron productos con stock para "'+raw+'"</div>';
+    recalcVenta();return;
+  }
+  cont.innerHTML=lista.map(p=>{
+    const checked=window._ventaSel[p.id]!==undefined?'checked':'';
+    const qty=window._ventaSel[p.id]||1;
+    return `
+    <div class="venta-item-row">
+      <input type="checkbox" class="vchk" data-id="${p.id}" ${checked} onchange="recalcVenta()">
+      <div class="venta-item-info">
+        <div class="venta-item-cod"><strong>${p.codigo||''}</strong> — ${p.nombre||''}</div>
+        <div class="venta-item-meta"><span><strong>Stock:</strong> ${p.stock}</span><span>·</span><span><strong>Precio:</strong> ${fmtUSD(p.precioVentaUSD)}</span><span>·</span><span>Caja: ${p.acciones||p.numeroCaja||'-'}</span></div>
+      </div>
+      <div class="venta-item-qty"><label>Cant.</label><input type="number" class="vqty" data-id="${p.id}" min="1" value="${qty}" oninput="recalcVenta()" ${checked?'':'disabled'}></div>
+    </div>`;
+  }).join('');
   cont.querySelectorAll('.vchk').forEach(chk=>{chk.onchange=function(){const q=cont.querySelector(`.vqty[data-id="${this.dataset.id}"]`);q.disabled=!this.checked;if(!this.checked)q.value=1;recalcVenta();};});
+  recalcVenta();
+}
+function _syncVentaSel(){
+  document.querySelectorAll('.vchk').forEach(chk=>{
+    const id=chk.dataset.id;const q=document.querySelector(`.vqty[data-id="${id}"]`);
+    if(chk.checked){window._ventaSel[id]=Math.max(1,parseFloat(q?.value)||1);}else{delete window._ventaSel[id];}
+  });
 }
 function recalcVenta(){
-  const items=[];document.querySelectorAll('.vchk:checked').forEach(chk=>{const q=document.querySelector(`.vqty[data-id="${chk.dataset.id}"]`);const p=STATE.productos.find(x=>x.id===chk.dataset.id);if(p&&q){const cant=parseFloat(q.value)||0;if(cant>0)items.push({producto:p,cantidad:cant});}});
-  const tasa=parseFloat(STATE.config.tasaBCV)||0;const sub=items.reduce((s,i)=>s+i.cantidad*(parseFloat(i.producto.precioVentaUSD)||0),0);const iva=sub*(parseFloat(STATE.config.iva)/100);const tot=sub+iva;
-  document.getElementById('vSub').textContent=fmtUSD(sub);document.getElementById('vIva').textContent=fmtUSD(iva);document.getElementById('vTotalUSD').textContent=fmtUSD(tot);document.getElementById('vTotalBs').textContent=fmtBs(tot*tasa);
+  _syncVentaSel();
+  const items=[];
+  Object.entries(window._ventaSel).forEach(([id,cant])=>{const p=STATE.productos.find(x=>x.id===id);if(p&&cant>0)items.push({producto:p,cantidad:parseFloat(cant)||0});});
+  const tasa=parseFloat(STATE.config.tasaBCV)||0;
+  const sub=items.reduce((s,i)=>s+i.cantidad*(parseFloat(i.producto.precioVentaUSD)||0),0);
+  const iva=sub*(parseFloat(STATE.config.iva)/100);
+  const tot=sub+iva;
+  const subEl=document.getElementById('vSub');if(subEl)subEl.textContent=fmtUSD(sub);
+  const ivaEl=document.getElementById('vIva');if(ivaEl)ivaEl.textContent=fmtUSD(iva);
+  const totEl=document.getElementById('vTotalUSD');if(totEl)totEl.textContent=fmtUSD(tot);
+  const bsEl=document.getElementById('vTotalBs');if(bsEl)bsEl.textContent=fmtBs(tot*tasa);
+  const tasaEl=document.getElementById('vTasa');if(tasaEl)tasaEl.textContent=tasa.toFixed(2)+' Bs/$';
 }
 async function guardarVenta(){
-  const cliente=document.getElementById('vCliente').value.trim()||'Cliente Genérico';const metodo=document.getElementById('vMetodo').value;const items=[];
-  document.querySelectorAll('.vchk:checked').forEach(chk=>{const q=document.querySelector(`.vqty[data-id="${chk.dataset.id}"]`);const p=STATE.productos.find(x=>x.id===chk.dataset.id);if(p&&q){const cant=parseFloat(q.value)||0;if(cant>0)items.push({productoId:p.id,codigo:p.codigo,descripcion:p.nombre,cantidad:cant,precioUSD:parseFloat(p.precioVentaUSD)||0,subtotal:cant*(parseFloat(p.precioVentaUSD)||0)});}});
-  if(items.length===0){document.getElementById('vMsg').className='login-msg error';document.getElementById('vMsg').textContent='Selecciona al menos un producto';return;}
-  for(const it of items){const p=STATE.productos.find(x=>x.id===it.productoId);if(!p||(parseFloat(p.stock)||0)<it.cantidad){document.getElementById('vMsg').className='login-msg error';document.getElementById('vMsg').textContent=`Stock insuficiente: ${it.descripcion}`;return;}}
-  const tasa=parseFloat(STATE.config.tasaBCV)||0;const sub=items.reduce((s,i)=>s+i.subtotal,0);const iva=sub*(parseFloat(STATE.config.iva)/100);const tot=sub+iva;
-  const numFact=`${STATE.config.serieFactura}-${String(STATE.config.numeroFacturaActual).padStart(7,'0')}`;const numControl=String(STATE.config.numeroControlActual).padStart(8,'0');
-  const venta={id:uid('vta'),fechaHora:hoyISO(),numeroFactura:numFact,numeroControl:numControl,cliente,metodoPago:metodo,vendedor:STATE.user.usuario,vendedorNombre:STATE.user.nombre,items,tasaBCV:tasa,subtotalUSD:+sub.toFixed(2),ivaUSD:+iva.toFixed(2),totalUSD:+tot.toFixed(2),totalBs:+(tot*tasa).toFixed(2),estado:'ok'};
-  try{items.forEach(it=>{const p=STATE.productos.find(x=>x.id===it.productoId);const antes=parseFloat(p.stock)||0;if(antes<it.cantidad)throw new Error(`Stock insuficiente: ${p.nombre}`);p.stock=antes-it.cantidad;p.updatedAt=hoyISO();STATE.movimientos.push({id:uid('mov'),fechaHora:hoyISO(),tipo:'venta',productoId:p.id,producto:p.nombre,codigo:p.codigo,cantidad:it.cantidad,stockAntes:antes,stockDespues:p.stock,motivo:`Venta ${numFact}`,usuario:STATE.user.usuario,usuarioNombre:STATE.user.nombre,referencia:venta.id});});}catch(e){document.getElementById('vMsg').className='login-msg error';document.getElementById('vMsg').textContent=e.message;return;}
-  STATE.ventas.push(venta);STATE.config.numeroFacturaActual++;STATE.config.numeroControlActual++;if(STATE.config.numeroControlActual>STATE.config.numeroControlHasta){toast('⚠️ Rango de N° de Control agotado.','warning');}
-  registrarAuditoria({accion:'CREAR_VENTA',modulo:'ventas',documentoId:venta.id,descripcion:`Venta ${numFact} a ${cliente} por ${fmtUSD(tot)}`,datosAntes:null,datosDespues:venta});await guardarTodo();closeModal('modalGeneric');toast(`Venta ${numFact} registrada`,'success');renderSection('ventas');
+  _syncVentaSel();
+  const nombre=document.getElementById('vClienteNombre').value.trim();
+  const apellido=document.getElementById('vClienteApellido').value.trim();
+  const rif=document.getElementById('vClienteRif').value.trim();
+  const direccion=document.getElementById('vClienteDir').value.trim();
+  const telefono=document.getElementById('vClienteTel').value.trim();
+  const metodo=document.getElementById('vMetodo').value;
+  const msg=document.getElementById('vMsg');
+  if(!nombre){msg.className='login-msg error';msg.textContent='Nombre del cliente obligatorio';return;}
+  if(!apellido){msg.className='login-msg error';msg.textContent='Apellido del cliente obligatorio';return;}
+  if(!telefono){msg.className='login-msg error';msg.textContent='Teléfono del cliente obligatorio';return;}
+  const cliente=`${nombre} ${apellido}`.trim();
+  const items=[];
+  Object.entries(window._ventaSel).forEach(([id,cant])=>{
+    const p=STATE.productos.find(x=>x.id===id);const c=parseFloat(cant)||0;
+    if(p&&c>0){items.push({productoId:p.id,codigo:p.codigo,descripcion:p.nombre,cantidad:c,precioUSD:parseFloat(p.precioVentaUSD)||0,subtotal:c*(parseFloat(p.precioVentaUSD)||0)});}
+  });
+  if(items.length===0){msg.className='login-msg error';msg.textContent='Busca y selecciona al menos un producto';return;}
+  for(const it of items){const p=STATE.productos.find(x=>x.id===it.productoId);if(!p||(parseFloat(p.stock)||0)<it.cantidad){msg.className='login-msg error';msg.textContent=`Stock insuficiente: ${it.descripcion}`;return;}}
+  const tasa=parseFloat(STATE.config.tasaBCV)||0;
+  const sub=items.reduce((s,i)=>s+i.subtotal,0);
+  const iva=sub*(parseFloat(STATE.config.iva)/100);
+  const tot=sub+iva;
+  const numFact=`${STATE.config.serieFactura}-${String(STATE.config.numeroFacturaActual).padStart(7,'0')}`;
+  const numControl=String(STATE.config.numeroControlActual).padStart(8,'0');
+  const venta={
+    id:uid('vta'),fechaHora:hoyISO(),numeroFactura:numFact,numeroControl:numControl,
+    cliente,nombre,apellido,rif,direccion,telefono,metodoPago:metodo,
+    vendedor:STATE.user.usuario,vendedorNombre:STATE.user.nombre,items,tasaBCV:tasa,
+    subtotalUSD:+sub.toFixed(2),ivaUSD:+iva.toFixed(2),totalUSD:+tot.toFixed(2),
+    subtotalBs:+(sub*tasa).toFixed(2),ivaBs:+(iva*tasa).toFixed(2),totalBs:+(tot*tasa).toFixed(2),
+    estado:'ok'
+  };
+  try{
+    items.forEach(it=>{const p=STATE.productos.find(x=>x.id===it.productoId);const antes=parseFloat(p.stock)||0;if(antes<it.cantidad)throw new Error(`Stock insuficiente: ${p.nombre}`);p.stock=antes-it.cantidad;p.updatedAt=hoyISO();STATE.movimientos.push({id:uid('mov'),fechaHora:hoyISO(),tipo:'venta',productoId:p.id,producto:p.nombre,codigo:p.codigo,cantidad:it.cantidad,stockAntes:antes,stockDespues:p.stock,motivo:`Venta ${numFact}`,usuario:STATE.user.usuario,usuarioNombre:STATE.user.nombre,referencia:venta.id});});
+  }catch(e){msg.className='login-msg error';msg.textContent=e.message;return;}
+  STATE.ventas.push(venta);STATE.config.numeroFacturaActual++;STATE.config.numeroControlActual++;
+  if(STATE.config.numeroControlActual>STATE.config.numeroControlHasta){toast('⚠️ Rango de N° de Control agotado.','warning');}
+  registrarAuditoria({accion:'CREAR_VENTA',modulo:'ventas',documentoId:venta.id,descripcion:`Venta ${numFact} a ${cliente} por ${fmtUSD(tot)} / ${fmtBs(tot*tasa)}`,datosAntes:null,datosDespues:venta});
+  window._ventaSel={};await guardarTodo();closeModal('modalGeneric');
+  toast(`Venta ${numFact} registrada`,'success');renderSection('ventas');
 }
 function verVenta(id){
   const v=STATE.ventas.find(x=>x.id===id);if(!v)return;
   document.getElementById('modalGenericTitle').textContent='Venta '+v.numeroFactura;
-  document.getElementById('modalGenericBody').innerHTML=`<div class="info-box"><strong>Cliente:</strong> ${v.cliente}<br><strong>Fecha:</strong> ${fmtFecha(v.fechaHora)}<br><strong>Vendedor:</strong> ${v.vendedorNombre}<br><strong>Método:</strong> ${v.metodoPago}<br><strong>Tasa:</strong> ${v.tasaBCV} Bs/$<br><strong>N° Control:</strong> ${v.numeroControl||'--'}</div>
-  <div class="table-wrap" style="max-height:300px;"><table><thead><tr><th>Código</th><th>Descripción</th><th>Cant</th><th>Precio</th><th>Subtotal</th></tr></thead><tbody>${v.items.map(i=>`<tr><td>${i.codigo}</td><td>${i.descripcion}</td><td>${i.cantidad}</td><td>${fmtUSD(i.precioUSD)}</td><td>${fmtUSD(i.subtotal)}</td></tr>`).join('')}</tbody></table></div>
-  <div class="info-box" style="margin-top:10px;"><div style="display:flex;justify-content:space-between;"><span>Subtotal:</span><strong>${fmtUSD(v.subtotalUSD)}</strong></div><div style="display:flex;justify-content:space-between;"><span>IVA:</span><strong>${fmtUSD(v.ivaUSD)}</strong></div><div style="display:flex;justify-content:space-between;"><span>Total USD:</span><strong>${fmtUSD(v.totalUSD)}</strong></div><div style="display:flex;justify-content:space-between;"><span>Total Bs:</span><strong>${fmtBs(v.totalBs)}</strong></div></div>
-  <div class="modal-foot" style="padding:15px 0 0;border-top:1px solid #eaeef2;"><button class="btn btn-primary" onclick="imprimirVentaPDF('${v.id}')"><i class="fas fa-file-pdf"></i> PDF</button><button class="btn btn-secondary" onclick="closeModal('modalGeneric')">Cerrar</button></div>`;
+  const nombreCompleto=v.cliente||`${v.nombre||''} ${v.apellido||''}`.trim()||'-';
+  document.getElementById('modalGenericBody').innerHTML=`
+  <div class="info-box">
+    <strong>Cliente:</strong> ${nombreCompleto}<br>
+    <strong>Cédula/RIF:</strong> ${v.rif||'-'}<br>
+    <strong>Teléfono:</strong> ${v.telefono||'-'}<br>
+    <strong>Dirección:</strong> ${v.direccion||'-'}<br>
+    <strong>Fecha:</strong> ${fmtFecha(v.fechaHora)}<br>
+    <strong>Vendedor:</strong> ${v.vendedorNombre||'-'}<br>
+    <strong>Método de pago:</strong> ${v.metodoPago||'-'}<br>
+    <strong>Tasa BCV:</strong> ${(parseFloat(v.tasaBCV)||0).toFixed(2)} Bs/$<br>
+    <strong>N° Control:</strong> ${v.numeroControl||'--'}
+  </div>
+  <div class="table-wrap" style="max-height:300px;"><table>
+    <thead><tr><th>Código</th><th>Descripción</th><th>Cant</th><th>Precio $</th><th>Subtotal $</th></tr></thead>
+    <tbody>${v.items.map(i=>`<tr><td>${i.codigo}</td><td>${i.descripcion}</td><td>${i.cantidad}</td><td>${fmtUSD(i.precioUSD)}</td><td>${fmtUSD(i.subtotal)}</td></tr>`).join('')}</tbody>
+  </table></div>
+  <div class="info-box" style="margin-top:10px;">
+    <div style="display:flex;justify-content:space-between;"><span>Subtotal USD:</span><strong>${fmtUSD(v.subtotalUSD)}</strong></div>
+    <div style="display:flex;justify-content:space-between;"><span>IVA (${STATE.config.iva}%) USD:</span><strong>${fmtUSD(v.ivaUSD)}</strong></div>
+    <div style="display:flex;justify-content:space-between;"><span>Total USD:</span><strong>${fmtUSD(v.totalUSD)}</strong></div>
+    <div style="display:flex;justify-content:space-between;"><span>Total Bs:</span><strong>${fmtBs(v.totalBs)}</strong></div>
+    <div style="display:flex;justify-content:space-between;font-size:.82rem;color:#6b6b6b;"><span>Tasa BCV:</span><strong>${(parseFloat(v.tasaBCV)||0).toFixed(2)} Bs/$</strong></div>
+  </div>
+  <div class="modal-foot" style="padding:15px 0 0;border-top:1px solid #eaeef2;flex-wrap:wrap;">
+    <button class="btn btn-primary" onclick="imprimirVentaPDFCliente('${v.id}')"><i class="fas fa-file-pdf"></i> Comprobante Cliente (Bs)</button>
+    <button class="btn btn-warning" onclick="imprimirVentaPDFInterno('${v.id}')"><i class="fas fa-file-invoice-dollar"></i> Ticket Interno (USD)</button>
+    <button class="btn btn-secondary" onclick="closeModal('modalGeneric')">Cerrar</button>
+  </div>`;
   openModal('modalGeneric');
 }
-function imprimirVentaPDF(id){
-  const v=STATE.ventas.find(x=>x.id===id);if(!v)return;const {jsPDF}=window.jspdf;const doc=new jsPDF();
-  doc.setFontSize(16);doc.text(STATE.config.empresa,14,15);doc.setFontSize(10);doc.text(`RIF: ${STATE.config.rif}`,14,21);doc.text(`Factura: ${v.numeroFactura}   |   N° Control: ${v.numeroControl||'--'}`,14,27);doc.text(`Fecha: ${fmtFecha(v.fechaHora)}`,14,33);doc.text(`Cliente: ${v.cliente}`,14,39);doc.text(`Vendedor: ${v.vendedorNombre}`,14,45);
-  doc.autoTable({head:[['Código','Descripción','Cant','Precio','Subtotal']],body:v.items.map(i=>[i.codigo,i.descripcion,i.cantidad,fmtUSD(i.precioUSD),fmtUSD(i.subtotal)]),startY:52,headStyles:{fillColor:[26,26,26]},styles:{fontSize:8}});
-  const y=doc.lastAutoTable.finalY+10;doc.text(`Subtotal: ${fmtUSD(v.subtotalUSD)}`,14,y);doc.text(`IVA: ${fmtUSD(v.ivaUSD)}`,14,y+6);doc.text(`Total USD: ${fmtUSD(v.totalUSD)}`,14,y+12);doc.text(`Total Bs: ${fmtBs(v.totalBs)}`,14,y+18);
-  doc.save(`factura-${v.numeroFactura}.pdf`);toast('PDF generado','success');
+function imprimirVentaPDFCliente(id){
+  const v=STATE.ventas.find(x=>x.id===id);if(!v)return;
+  const {jsPDF}=window.jspdf;const doc=new jsPDF();
+  const tasa=parseFloat(v.tasaBCV)||parseFloat(STATE.config.tasaBCV)||0;
+  const ancho=doc.internal.pageSize.getWidth();
+  const nombreCompleto=v.cliente||`${v.nombre||''} ${v.apellido||''}`.trim()||'-';
+  doc.setFontSize(14);doc.text(STATE.config.empresa,14,15);
+  doc.setFontSize(9);doc.text(`RIF: ${STATE.config.rif||'--'}`,14,21);
+  if(STATE.config.telefono)doc.text(`Tel: ${STATE.config.telefono}`,14,26);
+  if(STATE.config.direccion)doc.text(`${STATE.config.direccion}`,14,31);
+  doc.setFontSize(11);doc.text('COMPROBANTE DE VENTA',ancho-70,15);
+  doc.setFontSize(9);
+  doc.text(`N° Factura: ${v.numeroFactura||'--'}`,ancho-70,21);
+  doc.text(`N° Control: ${v.numeroControl||'--'}`,ancho-70,26);
+  doc.text(`Fecha: ${fmtFecha(v.fechaHora)}`,ancho-70,31);
+  doc.text(`Tasa BCV: ${tasa.toFixed(2)} Bs/$`,ancho-70,36);
+  let y=42;doc.setFontSize(9);
+  doc.text(`Cliente: ${nombreCompleto}`,14,y);y+=5;
+  doc.text(`Cédula / RIF: ${v.rif||'--'}`,14,y);doc.text(`Teléfono: ${v.telefono||'--'}`,105,y);y+=5;
+  doc.text(`Dirección: ${v.direccion||'--'}`,14,y);y+=5;
+  doc.text(`Método de pago: ${v.metodoPago||'--'}`,14,y);doc.text(`Vendedor: ${v.vendedorNombre||'--'}`,105,y);y+=3;
+  doc.autoTable({
+    head:[['Código','Descripción','Cant','Precio Bs','Subtotal Bs']],
+    body:v.items.map(i=>[i.codigo,i.descripcion,i.cantidad,fmtBs((parseFloat(i.precioUSD)||0)*tasa),fmtBs((parseFloat(i.subtotal)||0)*tasa)]),
+    startY:y+4,headStyles:{fillColor:[26,26,26]},styles:{fontSize:8},
+    columnStyles:{2:{halign:'center'},3:{halign:'right'},4:{halign:'right'}}
+  });
+  let fy=doc.lastAutoTable.finalY+10;
+  const subtotalBs=(parseFloat(v.subtotalUSD)||0)*tasa;
+  const ivaBs=(parseFloat(v.ivaUSD)||0)*tasa;
+  const totalBs=(parseFloat(v.totalUSD)||0)*tasa;
+  doc.setFontSize(10);
+  doc.text(`Subtotal: ${fmtBs(subtotalBs)}`,ancho-80,fy);fy+=6;
+  doc.text(`IVA (${STATE.config.iva}%): ${fmtBs(ivaBs)}`,ancho-80,fy);fy+=6;
+  doc.setFontSize(12);doc.text(`TOTAL A PAGAR: ${fmtBs(totalBs)}`,ancho-80,fy);fy+=10;
+  doc.setFontSize(8);
+  doc.text(`Tasa de cambio aplicada: ${tasa.toFixed(2)} Bs/$, según BCV.`,14,fy);fy+=4;
+  doc.text('Gracias por su compra.',14,fy);
+  doc.save(`comprobante-cliente-${v.numeroFactura||v.id}.pdf`);
+  toast('Comprobante del cliente (Bs) generado','success');
+}
+function imprimirVentaPDFInterno(id){
+  const v=STATE.ventas.find(x=>x.id===id);if(!v)return;
+  const {jsPDF}=window.jspdf;const doc=new jsPDF();
+  const tasa=parseFloat(v.tasaBCV)||parseFloat(STATE.config.tasaBCV)||0;
+  const nombreCompleto=v.cliente||`${v.nombre||''} ${v.apellido||''}`.trim()||'-';
+  doc.setFontSize(14);doc.text('TICKET INTERNO DE VENTA (USD)',14,15);
+  doc.setFontSize(9);
+  doc.text(`${STATE.config.empresa} | RIF: ${STATE.config.rif||'--'}`,14,21);
+  doc.text(`Factura: ${v.numeroFactura||'--'} | Control: ${v.numeroControl||'--'}`,14,27);
+  doc.text(`Fecha: ${fmtFecha(v.fechaHora)} | Tasa BCV: ${tasa.toFixed(2)} Bs/$`,14,33);
+  doc.text(`Cliente: ${nombreCompleto} | RIF/CI: ${v.rif||'--'} | Tel: ${v.telefono||'--'}`,14,39);
+  doc.text(`Dirección: ${v.direccion||'--'}`,14,45);
+  doc.text(`Método de pago: ${v.metodoPago||'--'} | Vendedor: ${v.vendedorNombre||'--'}`,14,51);
+  doc.autoTable({
+    head:[['Código','Descripción','Cant','Precio USD','Subtotal USD']],
+    body:v.items.map(i=>[i.codigo,i.descripcion,i.cantidad,fmtUSD(i.precioUSD),fmtUSD(i.subtotal)]),
+    startY:57,headStyles:{fillColor:[26,26,26]},styles:{fontSize:8},
+    columnStyles:{2:{halign:'center'},3:{halign:'right'},4:{halign:'right'}}
+  });
+  const y=doc.lastAutoTable.finalY+10;
+  doc.setFontSize(10);
+  doc.text(`Subtotal USD: ${fmtUSD(v.subtotalUSD)}`,14,y);
+  doc.text(`IVA (${STATE.config.iva}%): ${fmtUSD(v.ivaUSD)}`,14,y+6);
+  doc.setFontSize(12);doc.text(`Total USD: ${fmtUSD(v.totalUSD)}`,14,y+13);
+  doc.setFontSize(10);doc.text(`Equivalente Bs: ${fmtBs(v.totalBs)} (a ${tasa.toFixed(2)} Bs/$)`,14,y+20);
+  doc.save(`ticket-interno-${v.numeroFactura||v.id}.pdf`);
+  toast('Ticket interno (USD) generado','success');
 }
 function cancelarVenta(id){
   if(!puede('ventas','cancelar5min')){toast('Sin permiso','error');return;}const v=STATE.ventas.find(x=>x.id===id);if(!v)return;const diff=Date.now()-new Date(v.fechaHora).getTime();if(diff>5*60*1000){toast('Tiempo expirado (5 min)','error');return;}
@@ -898,7 +1119,19 @@ function cancelarVenta(id){
   document.getElementById('confirmBtn').onclick=async()=>{v.items.forEach(it=>{const p=STATE.productos.find(x=>x.id===it.productoId);if(p){const antes=parseFloat(p.stock)||0;p.stock=antes+it.cantidad;p.updatedAt=hoyISO();STATE.movimientos.push({id:uid('mov'),fechaHora:hoyISO(),tipo:'cancelacion',productoId:p.id,producto:p.nombre,codigo:p.codigo,cantidad:it.cantidad,stockAntes:antes,stockDespues:p.stock,motivo:`Cancelación ${v.numeroFactura}`,usuario:STATE.user.usuario,usuarioNombre:STATE.user.nombre,referencia:v.id});}});v.estado='cancelada';v.canceladaPor=STATE.user.usuario;v.canceladaEn=hoyISO();registrarAuditoria({accion:'CANCELAR_VENTA',modulo:'ventas',documentoId:v.id,descripcion:`Venta ${v.numeroFactura} cancelada`,datosAntes:null,datosDespues:{estado:'cancelada'},motivo:'Cancelación 5 min'});await guardarTodo();closeModal('modalConfirm');toast('Venta cancelada','success');renderSection('ventas');};
   openModal('modalConfirm');
 }
-function exportarVentasExcel(){if(STATE.ventas.length===0){toast('Sin ventas','warning');return;}const d=STATE.ventas.map(v=>({Factura:v.numeroFactura,Control:v.numeroControl||'',Fecha:v.fechaHora,Cliente:v.cliente,Vendedor:v.vendedorNombre,Metodo:v.metodoPago,Subtotal:v.subtotalUSD,IVA:v.ivaUSD,TotalUSD:v.totalUSD,TotalBs:v.totalBs,Estado:v.estado}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d),'Ventas');XLSX.writeFile(wb,`ventas-${hoyFecha()}.xlsx`);toast('Excel exportado','success');}
+function exportarVentasExcel(){
+  if(STATE.ventas.length===0){toast('Sin ventas','warning');return;}
+  const d=STATE.ventas.map(v=>({
+    Factura:v.numeroFactura,Control:v.numeroControl||'',Fecha:v.fechaHora,
+    Cliente:v.cliente||`${v.nombre||''} ${v.apellido||''}`.trim(),
+    Nombre:v.nombre||'',Apellido:v.apellido||'',RIF:v.rif||'',Telefono:v.telefono||'',Direccion:v.direccion||'',
+    Vendedor:v.vendedorNombre,Metodo:v.metodoPago,
+    SubtotalUSD:v.subtotalUSD,IVAUSD:v.ivaUSD,TotalUSD:v.totalUSD,TotalBs:v.totalBs,Tasa:v.tasaBCV,
+    Estado:v.estado
+  }));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d),'Ventas');
+  XLSX.writeFile(wb,`ventas-${hoyFecha()}.xlsx`);toast('Excel exportado','success');
+}
 
 /* ---------- DEVOLUCIONES ---------- */
 function renderDevoluciones(main){
@@ -979,7 +1212,7 @@ async function saveCliente(){
 }
 function confirmDelCliente(id){if(!puede('clientes','eliminar')){toast('Sin permiso','error');return;}const c=STATE.clientes.find(x=>x.id===id);if(!c)return;document.getElementById('confirmText').innerHTML=`¿Eliminar a <strong>${c.nombre}</strong>?`;document.getElementById('confirmBtn').onclick=async()=>{STATE.clientes=STATE.clientes.filter(x=>x.id!==id);await guardarTodo();closeModal('modalConfirm');toast('Cliente eliminado','success');renderTablaClientes();};openModal('modalConfirm');}
 
-/* ---------- COMPRAS (CAMPOS EXACTOS DEL EXCEL) ---------- */
+/* ---------- COMPRAS ---------- */
 function renderCompras(main){
   if(!puede('compras','ver')){main.innerHTML='<div class="section active"><div class="empty-state"><i class="fas fa-lock"></i>Sin permiso</div></div>';return;}
   main.innerHTML=`<div class="section active"><h2 class="page-title"><i class="fas fa-truck"></i> Compras</h2>
