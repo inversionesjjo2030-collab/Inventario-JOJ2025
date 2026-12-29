@@ -1,473 +1,6 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Inversiones JOJ Solution 2025 C.A. — Inventario</title>
-<link rel="icon" type="image/png" href="logo.png">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
-<style>
-:root{--brand-black:#1a1a1a;--brand-orange:#e85a1a;--brand-orange-hover:#d14d10;--brand-bg:#f5f5f7;--brand-border:#e4e4e8;--brand-text:#2b2b2b;--brand-text-soft:#6b6b6b;--brand-success:#2d8a5c;--brand-warning:#d97706;--brand-danger:#c0392b;--brand-info:#3b7ea1;}
-*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Tahoma,sans-serif;}
-body{background:var(--brand-bg);color:var(--brand-text);font-size:14px;line-height:1.5;}
-#loginScreen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#1a1a1a 0%,#2b2b2b 100%);z-index:3000;padding:15px;}
-.login-box{background:white;padding:40px 35px;border-radius:16px;width:100%;max-width:440px;box-shadow:0 25px 70px rgba(0,0,0,.5);text-align:center;border-top:5px solid var(--brand-orange);}
-.login-logo{width:130px;height:130px;object-fit:contain;margin-bottom:15px;}
-.login-logo-fallback{width:100px;height:100px;border-radius:50%;background:linear-gradient(135deg,#1a1a1a,#333);display:inline-flex;align-items:center;justify-content:center;font-size:2.6rem;color:var(--brand-orange);margin-bottom:15px;border:3px solid var(--brand-orange);}
-.login-box h1{font-size:1.15rem;color:var(--brand-black);margin-bottom:5px;}
-.login-box .sub{color:var(--brand-text-soft);font-size:.82rem;margin-bottom:20px;}
-.login-box .form-group{text-align:left;margin-bottom:14px;}
-.login-box select,.login-box input{width:100%;padding:12px 14px;border:2px solid var(--brand-border);border-radius:8px;font-size:.95rem;background:#fafafb;}
-.login-box select:focus,.login-box input:focus{outline:none;border-color:var(--brand-orange);background:white;}
-.login-box button{width:100%;padding:13px;background:var(--brand-orange);color:white;border:none;border-radius:8px;font-size:1rem;font-weight:600;cursor:pointer;margin-top:8px;}
-.login-box button:hover{background:var(--brand-orange-hover);}
-.login-box button.secondary{background:#5a5a5a;margin-top:12px;font-size:.85rem;padding:10px;}
-.login-msg{margin-top:12px;font-size:.85rem;min-height:20px;text-align:center;}
-.login-msg.error{color:var(--brand-danger);}
-.login-msg.success{color:var(--brand-success);}
-#appScreen{display:none;min-height:100vh;flex-direction:column;}
-header.topbar{background:linear-gradient(135deg,#1a1a1a 0%,#2b2b2b 100%);color:white;padding:10px 18px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:100;box-shadow:0 3px 12px rgba(0,0,0,.2);flex-wrap:wrap;gap:10px;border-bottom:3px solid var(--brand-orange);}
-header.topbar .brand{display:flex;align-items:center;gap:12px;}
-header.topbar .brand img{width:42px;height:42px;object-fit:contain;}
-header.topbar .brand .brand-icon{width:42px;height:42px;border-radius:50%;background:var(--brand-orange);display:flex;align-items:center;justify-content:center;font-size:1.3rem;color:white;}
-header.topbar .brand h1{font-size:.95rem;line-height:1.2;}
-header.topbar .brand h1 small{display:block;font-size:.66rem;color:#b8b8b8;margin-top:2px;}
-header.topbar .user-info{display:flex;align-items:center;gap:12px;font-size:.8rem;flex-wrap:wrap;}
-header.topbar .user-info .tasa-badge{background:rgba(232,90,26,.15);border:1px solid rgba(232,90,26,.4);padding:5px 11px;border-radius:20px;color:#ffb48a;cursor:pointer;}
-header.topbar .user-info button{background:rgba(255,255,255,.08);color:white;border:1px solid rgba(255,255,255,.15);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.76rem;}
-header.topbar .user-info button:hover{background:var(--brand-orange);}
-.main-wrap{display:flex;flex:1;min-height:calc(100vh - 60px);}
-.sidebar{width:230px;background:#202020;color:#d8d8d8;padding:15px 0;display:flex;flex-direction:column;gap:3px;overflow-y:auto;}
-.sidebar .nav-item{padding:11px 18px;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:.85rem;border-left:3px solid transparent;}
-.sidebar .nav-item:hover{background:#2b2b2b;color:white;}
-.sidebar .nav-item.active{background:#2b2b2b;border-left-color:var(--brand-orange);color:white;}
-.sidebar .nav-group{padding:15px 18px 5px;font-size:.66rem;text-transform:uppercase;color:#6a6a6a;letter-spacing:1.2px;}
-.sidebar .nav-item i{width:20px;text-align:center;}
-.content{flex:1;padding:20px;overflow-y:auto;}
-.section{display:none;}
-.section.active{display:block;}
-h2.page-title{font-size:1.35rem;color:var(--brand-black);margin-bottom:18px;display:flex;align-items:center;gap:10px;}
-h2.page-title i{color:var(--brand-orange);}
-.cards-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:20px;}
-.stat-card{background:white;border-radius:10px;padding:18px;box-shadow:0 2px 8px rgba(0,0,0,.05);border-left:4px solid var(--brand-orange);}
-.stat-card.green{border-left-color:var(--brand-success);}
-.stat-card.orange{border-left-color:var(--brand-warning);}
-.stat-card.red{border-left-color:var(--brand-danger);}
-.stat-card.purple{border-left-color:#7b5ea7;}
-.stat-card.blue{border-left-color:var(--brand-info);}
-.stat-card .label{font-size:.73rem;color:var(--brand-text-soft);text-transform:uppercase;margin-bottom:6px;}
-.stat-card .value{font-size:1.6rem;font-weight:700;color:var(--brand-black);}
-.stat-card .sub{font-size:.76rem;color:#999;margin-top:3px;}
-.table-wrap{background:white;border-radius:10px;overflow:auto;box-shadow:0 2px 8px rgba(0,0,0,.05);max-height:600px;}
-table{width:100%;border-collapse:collapse;min-width:800px;}
-thead{background:#2b2b2b;color:white;position:sticky;top:0;z-index:5;}
-th,td{padding:10px 12px;text-align:left;border-bottom:1px solid #eee;font-size:.83rem;}
-tbody tr:hover{background:#fafafb;}
-.form-row{display:flex;gap:15px;margin-bottom:14px;flex-wrap:wrap;}
-.form-group{flex:1;min-width:180px;}
-.form-group.full{flex:100%;}
-label{display:block;font-size:.8rem;font-weight:600;color:var(--brand-black);margin-bottom:5px;}
-input,select,textarea{width:100%;padding:9px 11px;border:1.5px solid var(--brand-border);border-radius:7px;font-size:.86rem;background:white;}
-input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand-orange);box-shadow:0 0 0 3px rgba(232,90,26,.12);}
-.btn{padding:10px 18px;border:none;border-radius:7px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:7px;font-size:.83rem;}
-.btn-primary{background:var(--brand-orange);color:white;}
-.btn-success{background:var(--brand-success);color:white;}
-.btn-danger{background:var(--brand-danger);color:white;}
-.btn-warning{background:var(--brand-warning);color:white;}
-.btn-secondary{background:#5a5a5a;color:white;}
-.btn-sm{padding:6px 11px;font-size:.76rem;}
-.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:2000;justify-content:center;align-items:center;padding:15px;overflow-y:auto;}
-.modal.show{display:flex;}
-.modal-box{background:white;border-radius:12px;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;margin:auto;}
-.modal-head{background:linear-gradient(135deg,#1a1a1a,#2b2b2b);color:white;padding:15px 20px;border-radius:12px 12px 0 0;display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid var(--brand-orange);}
-.modal-head .close-x{cursor:pointer;font-size:1.4rem;line-height:1;}
-.modal-body{padding:20px;}
-.modal-foot{padding:15px 20px;display:flex;justify-content:flex-end;gap:10px;border-top:1px solid #eee;flex-wrap:wrap;}
-.toast{padding:13px 20px;border-radius:9px;color:white;font-size:.86rem;max-width:340px;}
-.toast.success{background:var(--brand-success);}
-.toast.error{background:var(--brand-danger);}
-.toast.warning{background:var(--brand-warning);}
-.toast.info{background:var(--brand-info);}
-.badge{display:inline-block;padding:3px 9px;border-radius:11px;font-size:.7rem;font-weight:600;}
-.badge-green{background:#e3f4ec;color:var(--brand-success);}
-.badge-red{background:#fbe4e0;color:var(--brand-danger);}
-.badge-orange{background:#fdeddc;color:var(--brand-warning);}
-.badge-blue{background:#e0eef5;color:var(--brand-info);}
-.badge-gray{background:#eaeaea;color:#5d5d5d;}
-.badge-purple{background:#ece4f5;color:#7b5ea7;}
-.filters-bar{background:white;padding:14px;border-radius:10px;margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
-.filters-bar input,.filters-bar select{min-width:140px;flex:1;}
-.loader{display:none;position:fixed;inset:0;background:rgba(255,255,255,.9);z-index:4000;justify-content:center;align-items:center;flex-direction:column;gap:15px;}
-.loader.show{display:flex;}
-.spinner{width:50px;height:50px;border:5px solid #eee;border-top-color:var(--brand-orange);border-radius:50%;animation:spin 1s linear infinite;}
-@keyframes spin{to{transform:rotate(360deg);}}
-.info-box{background:#eef4f8;border-left:4px solid var(--brand-info);padding:12px 15px;border-radius:7px;margin-bottom:15px;font-size:.83rem;}
-.warn-box{background:#fdf4e3;border-left:4px solid var(--brand-warning);padding:12px 15px;border-radius:7px;margin-bottom:15px;font-size:.83rem;}
-.success-box{background:#eaf7ef;border-left:4px solid var(--brand-success);padding:12px 15px;border-radius:7px;margin-bottom:15px;font-size:.83rem;}
-.danger-box{background:#fbe4e0;border-left:4px solid var(--brand-danger);padding:12px 15px;border-radius:7px;margin-bottom:15px;font-size:.83rem;}
-.empty-state{text-align:center;padding:40px 20px;color:#999;}
-.empty-state i{font-size:3rem;margin-bottom:12px;display:block;color:#ccc;}
-.preview-table{max-height:350px;overflow-y:auto;border:1px solid var(--brand-border);border-radius:7px;}
-.preview-table table{min-width:auto;font-size:.78rem;}
-.preview-table th,.preview-table td{padding:6px 8px;}
-.chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-top:20px;}
-.chart-card{background:white;border-radius:10px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,.05);}
-.chart-card h4{font-size:.9rem;color:var(--brand-black);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
-.chart-card select{font-size:.76rem;padding:4px 8px;width:auto;}
-.chart-box{position:relative;height:260px;}
-.venta-items-list{max-height:360px;overflow-y:auto;border:1px solid var(--brand-border);border-radius:8px;padding:8px;background:#fff;}
-.venta-item-row{display:flex;align-items:flex-start;gap:12px;padding:10px 8px;border-bottom:1px solid #eee;text-align:left;}
-.venta-item-row:last-child{border-bottom:none;}
-.venta-item-row:hover{background:#fafafb;}
-.venta-item-row input.vchk{width:18px;height:18px;margin-top:3px;flex-shrink:0;cursor:pointer;}
-.venta-item-info{flex:1;min-width:0;text-align:left;}
-.venta-item-cod{font-size:.9rem;color:var(--brand-black);line-height:1.35;word-break:break-word;white-space:normal;}
-.venta-item-meta{font-size:.78rem;color:#6b6b6b;margin-top:4px;display:flex;flex-wrap:wrap;gap:6px;}
-.venta-item-qty{display:flex;flex-direction:column;align-items:center;flex-shrink:0;width:78px;}
-.venta-item-qty label{font-size:.68rem;color:#888;margin-bottom:2px;font-weight:600;}
-.venta-item-qty input.vqty{width:70px;text-align:center;padding:6px 4px;}
-@media(max-width:768px){.main-wrap{flex-direction:column;}.sidebar{width:100%;flex-direction:row;overflow-x:auto;padding:8px;gap:5px;border-bottom:3px solid var(--brand-orange);}.sidebar .nav-item{padding:9px 12px;font-size:.76rem;white-space:nowrap;border-left:none;border-bottom:3px solid transparent;border-radius:6px;}.sidebar .nav-item.active{border-left:none;border-bottom-color:var(--brand-orange);}.sidebar .nav-group{display:none;}.content{padding:12px;}.cards-grid{grid-template-columns:1fr 1fr;gap:10px;}.form-group{min-width:100%;}}
-</style>
-</head>
-<body>
-
-<div id="loginScreen">
-  <div class="login-box">
-    <img src="logo.png" alt="Logo" class="login-logo" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';">
-    <div class="login-logo-fallback" style="display:none;"><i class="fas fa-motorcycle"></i></div>
-    <h1>INVERSIONES JOJ SOLUTION 2025 C.A.</h1>
-    <p class="sub">Sistema de Inventario y Ventas</p>
-    <div class="form-group"><label>Selecciona tu usuario</label><select id="loginUsuario" onchange="cargarUsuarioSeleccionado()"><option value="">-- Cargando usuarios... --</option></select></div>
-    <div class="form-group"><label>Contraseña</label><input type="password" id="loginPass" autocomplete="off" placeholder="Escribe tu contraseña" onkeydown="if(event.key==='Enter')doLogin()"></div>
-    <button onclick="doLogin()"><i class="fas fa-sign-in-alt"></i> Ingresar</button>
-    <button class="secondary" onclick="forzarBootstrapUsuarios()"><i class="fas fa-sync-alt"></i> Restaurar usuarios iniciales</button>
-    <div id="loginMsg" class="login-msg"></div>
-  </div>
-</div>
-
-<div id="appScreen">
-  <header class="topbar">
-    <div class="brand">
-      <img src="logo.png" alt="Logo" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-      <div class="brand-icon" style="display:none;"><i class="fas fa-motorcycle"></i></div>
-      <h1>INVERSIONES JOJ SOLUTION 2025 C.A.<small>SISTEMA DE INVENTARIO</small></h1>
-    </div>
-    <div class="user-info">
-      <span class="tasa-badge" onclick="abrirModalTasa()"><i class="fas fa-dollar-sign"></i> USD: <strong id="topTasa">--</strong> Bs/$</span>
-      <span><i class="fas fa-user-circle"></i> <strong id="topUser">--</strong> <span id="topRol" class="badge badge-blue">--</span></span>
-      <button onclick="openMiPerfil()"><i class="fas fa-user-cog"></i> Perfil</button>
-      <button onclick="logout()"><i class="fas fa-sign-out-alt"></i> Salir</button>
-    </div>
-  </header>
-  <div class="main-wrap">
-    <aside class="sidebar" id="sidebar"></aside>
-    <main class="content" id="mainContent"></main>
-  </div>
-</div>
-
-<div class="modal" id="modalConfirm"><div class="modal-box" style="max-width:460px;"><div class="modal-head"><h3><i class="fas fa-exclamation-triangle"></i> Confirmar</h3><span class="close-x" onclick="closeModal('modalConfirm')">&times;</span></div><div class="modal-body"><div id="confirmText">¿Está seguro?</div></div><div class="modal-foot"><button class="btn btn-secondary" onclick="closeModal('modalConfirm')">Cancelar</button><button class="btn btn-danger" id="confirmBtn">Confirmar</button></div></div></div>
-<div class="modal" id="modalProducto"><div class="modal-box"><div class="modal-head"><h3 id="modalProductoTitle">Producto</h3><span class="close-x" onclick="closeModal('modalProducto')">&times;</span></div><div class="modal-body" id="modalProductoBody"></div></div></div>
-<div class="modal" id="modalGeneric"><div class="modal-box"><div class="modal-head"><h3 id="modalGenericTitle">Editar</h3><span class="close-x" onclick="closeModal('modalGeneric')">&times;</span></div><div class="modal-body" id="modalGenericBody"></div></div></div>
-<div class="modal" id="modalMiPerfil"><div class="modal-box"><div class="modal-head"><h3><i class="fas fa-user-cog"></i> Mi Perfil</h3><span class="close-x" onclick="closeModal('modalMiPerfil')">&times;</span></div><div class="modal-body"><div class="info-box"><strong>Usuario:</strong> <span id="perfilUser">--</span><br><strong>Nombre:</strong> <span id="perfilNombre">--</span><br><strong>Rol:</strong> <span id="perfilRol">--</span></div><h3 style="margin:15px 0 10px;font-size:1rem;">Cambiar Contraseña</h3><div class="form-group" style="margin-bottom:12px;"><label>Contraseña actual *</label><input type="password" id="perfilPassOld" autocomplete="off"></div><div class="form-group" style="margin-bottom:12px;"><label>Nueva contraseña *</label><input type="password" id="perfilPassNew" autocomplete="off" placeholder="Mínimo 6 caracteres"></div><div class="form-group"><label>Confirmar nueva *</label><input type="password" id="perfilPassNew2" autocomplete="off"></div><div id="perfilMsg" class="login-msg"></div></div><div class="modal-foot"><button class="btn btn-secondary" onclick="closeModal('modalMiPerfil')">Cancelar</button><button class="btn btn-primary" onclick="cambiarMiPass()"><i class="fas fa-key"></i> Actualizar</button></div></div></div>
-<div class="modal" id="modalUsuario"><div class="modal-box"><div class="modal-head"><h3 id="modalUsuarioTitle">Usuario</h3><span class="close-x" onclick="closeModal('modalUsuario')">&times;</span></div><div class="modal-body"><div class="form-row"><div class="form-group full"><label>Nombre completo *</label><input type="text" id="uNombre" placeholder="Ej: Joshua Carrero"></div></div><div class="form-row"><div class="form-group"><label>Rol *</label><select id="uRol"><option value="vendedor">Vendedor</option><option value="admin">Administrador</option><option value="admin_principal">Administrador Principal</option></select></div><div class="form-group"><label>Estado</label><select id="uActivo"><option value="true">Activo</option><option value="false">Inactivo</option></select></div></div><div class="form-row"><div class="form-group"><label>Contraseña *</label><input type="password" id="uPass" autocomplete="off" placeholder="Mínimo 6 caracteres"></div><div class="form-group"><label>Confirmar *</label><input type="password" id="uPass2" autocomplete="off"></div></div><div id="uMsg" class="login-msg"></div></div><div class="modal-foot"><button class="btn btn-secondary" onclick="closeModal('modalUsuario')">Cancelar</button><button class="btn btn-primary" onclick="saveUsuario()"><i class="fas fa-save"></i> Guardar</button></div></div></div>
-<div class="modal" id="modalTasa"><div class="modal-box" style="max-width:460px;"><div class="modal-head"><h3><i class="fas fa-dollar-sign"></i> Tasa BCV</h3><span class="close-x" onclick="closeModal('modalTasa')">&times;</span></div><div class="modal-body"><div class="info-box">La tasa USD se actualiza automáticamente desde BCV. Puedes sobrescribirla manualmente si lo necesitas.</div><div class="form-group" style="margin-top:15px;"><label>Tasa USD (Bs/$) *</label><input type="number" id="inputTasaBCV" step="0.01" min="0" style="font-size:1.2rem;text-align:center;"></div><div class="form-group" style="margin-top:10px;"><label>Tasa EUR (referencia)</label><input type="text" id="inputTasaEUR" readonly></div><div class="info-box" id="tasaAutoInfo" style="margin-top:10px;"></div></div><div class="modal-foot"><button class="btn btn-secondary" onclick="closeModal('modalTasa')">Cancelar</button><button class="btn btn-warning" onclick="actualizarTasaBCVManual()"><i class="fas fa-sync-alt"></i> Consultar BCV</button><button class="btn btn-success" onclick="guardarTasaRapida()"><i class="fas fa-save"></i> Guardar Tasa</button></div></div></div>
-<div class="loader" id="loader"><div class="spinner"></div><div class="loader-text" id="loaderText">Cargando...</div></div>
-
 <script>
 /* ================================================================
-   PARTE 1: NÚCLEO
-   ================================================================ */
-const STORAGE_KEY='jojInventario_v12';
-const LOGIN_CACHE_KEY='jojLoginCache_v12';
-const PASS_SALT='JOJ2025_SALT_v1';
-
-const STATE={
-  user:null, usuarios:[], productos:[], movimientos:[], ventas:[], devoluciones:[],
-  clientes:[], proveedores:[], compras:[], tasas:[], auditoria:[], cierres:[], ready:false,
-  config:{
-    tasaUSD:949.2226, tasaEUR:1012.8300, tasaBCV:949.2226,
-    margenDefault:45, iva:16, stockMinDefault:3,
-    empresa:'INVERSIONES JOJ SOLUTION 2025 C.A.', rif:'J-509112580', telefono:'', direccion:'',
-    serieFactura:'01', numeroFacturaActual:1, numeroControlDesde:1, numeroControlHasta:1000, numeroControlActual:1,
-    imprentaRazonSocial:'', imprentaRif:'', imprentaProvidencia:'', imprentaFechaAsignacion:'',
-    tasaAutoFuente:'', tasaAutoFecha:''
-  }
-};
-
-/* Eduardo Rojas ahora es admin igual que Joshua (acceso a todos los módulos) */
-const USUARIOS_INICIALES=[
-  {usuario:'jlonga',nombre:'Jesus Longa',rol:'admin_principal',password:'Caracas25'},
-  {usuario:'joshuac',nombre:'Joshua Carrero',rol:'admin',password:'Admin1234'},
-  {usuario:'ovillegas',nombre:'Osmer Villegas',rol:'admin',password:'Admin1243'},
-  {usuario:'josmaryc',nombre:'Josmary Carrero',rol:'admin',password:'Admin4321'},
-  {usuario:'erojas',nombre:'Eduardo Rojas',rol:'admin',password:'Venta123'}
-];
-
-const FIREBASE_CONFIG={apiKey:"AIzaSyBWdvgW2zfAL5tksV7gDdI3LABHrBitJxo",authDomain:"sistema-de-inventario-joj-2025.firebaseapp.com",projectId:"sistema-de-inventario-joj-2025",storageBucket:"sistema-de-inventario-joj-2025.firebasestorage.app",messagingSenderId:"817912347081",appId:"1:817912347081:web:2175d635862aba8bf0d018"};
-const FIRESTORE_DOC_PATH={coleccion:'sistema',documento:'datos'};
-
-let FB={app:null,db:null,activo:false,unsubscribe:null,ultimaSync:null,guardando:false};
-let _pendingSave=false;
-let importDataTemp=[]; let importEsSoloStock=false; let currentHeaders=[];
-const CHARTS={};
-window._ventaSel={};
-let _uidSeq=0;
-let _tasaTimer=null;
-
-function uid(p){
-  if(window.crypto&&crypto.randomUUID)return (p||'id')+'_'+crypto.randomUUID();
-  return (p||'id')+'_'+Date.now()+'_'+(++_uidSeq)+'_'+Math.random().toString(36).substr(2,6);
-}
-function toast(msg,tipo='info'){
-  let cont=document.getElementById('toastContainer');
-  if(!cont){cont=document.createElement('div');cont.id='toastContainer';cont.style.cssText='position:fixed;top:75px;right:20px;z-index:5000;display:flex;flex-direction:column;gap:8px;max-width:340px;';document.body.appendChild(cont);}
-  const t=document.createElement('div');t.className=`toast ${tipo}`;
-  const ic={success:'fa-check-circle',error:'fa-exclamation-circle',warning:'fa-triangle-exclamation',info:'fa-info-circle'}[tipo];
-  t.innerHTML=`<i class="fas ${ic}"></i> ${msg}`;cont.appendChild(t);
-  setTimeout(()=>{t.style.opacity='0';t.style.transition='opacity .3s';setTimeout(()=>t.remove(),300);},4500);
-}
-function showLoader(b,txt){const el=document.getElementById('loader');if(b){document.getElementById('loaderText').textContent=txt||'Cargando...';el.classList.add('show');}else el.classList.remove('show');}
-function closeModal(id){
-  document.getElementById(id).classList.remove('show');
-  if(id==='modalGeneric'){
-    const mBox=document.querySelector('#modalGeneric .modal-box');
-    if(mBox) mBox.style.maxWidth='560px';
-    window._ventaSel={};
-  }
-}
-function openModal(id){document.getElementById(id).classList.add('show');}
-function fmtUSD(n){return '$'+(parseFloat(n)||0).toFixed(2);}
-function fmtBs(n){return 'Bs '+(parseFloat(n)||0).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2});}
-function fmtFecha(iso){if(!iso)return '-';return new Date(iso).toLocaleString('es-VE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});}
-function hoyFecha(){const d=new Date();const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${dd}`;}
-function hoyISO(){return new Date().toISOString();}
-function normalizarHeader(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[`´]/g,'').toUpperCase().trim().replace(/\s+/g,' ');}
-function normTxt(s){return String(s||'').trim().toUpperCase();}
-function normCodigo(s){return String(s||'').trim().toUpperCase();}
-function normSearch(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
-function esRifValido(rif){if(!rif)return true;return /^[VEJPGC]-?\d{7,9}-?\d?$/i.test(String(rif).trim());}
-function getTasaUSD(){return parseFloat(STATE.config.tasaUSD||STATE.config.tasaBCV)||0;}
-function getTasaEUR(){return parseFloat(STATE.config.tasaEUR)||0;}
-
-/* Seguridad SHA-256 */
-async function hashPassword(txt){const buf=new TextEncoder().encode(PASS_SALT+'|'+txt);const hash=await crypto.subtle.digest('SHA-256',buf);return 'sha_'+Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,'0')).join('');}
-function esHashViejo(h){return typeof h==='string'&&h.startsWith('h_');}
-async function verificarPassword(passPlano,hashGuardado){
-  if(esHashViejo(hashGuardado)){let h=0;for(let i=0;i<passPlano.length;i++){h=((h<<5)-h)+passPlano.charCodeAt(i);h=h&h;}const legacy='h_'+Math.abs(h).toString(36);if(legacy===hashGuardado)return {ok:true,migrar:true,nuevoHash:await hashPassword(passPlano)};return {ok:false};}
-  const nuevo=await hashPassword(passPlano);return {ok:nuevo===hashGuardado,migrar:false};
-}
-
-/* Firebase */
-function initFirebase(){try{if(!window.firebase)return false;FB.app=firebase.initializeApp(FIREBASE_CONFIG);FB.db=firebase.firestore();FB.activo=true;return true;}catch(e){console.error('FB:',e);FB.activo=false;return false;}}
-function empaquetarDatos(){
-  if(STATE.auditoria.length>2000)STATE.auditoria=STATE.auditoria.slice(-2000);
-  if(STATE.movimientos.length>5000)STATE.movimientos=STATE.movimientos.slice(-5000);
-  if(STATE.cierres.length>500)STATE.cierres=STATE.cierres.slice(-500);
-  return {usuarios:STATE.usuarios,productos:STATE.productos,movimientos:STATE.movimientos,ventas:STATE.ventas,devoluciones:STATE.devoluciones,clientes:STATE.clientes,proveedores:STATE.proveedores,compras:STATE.compras,tasas:STATE.tasas,auditoria:STATE.auditoria,cierres:STATE.cierres,config:STATE.config,_savedAt:new Date().toISOString(),_savedBy:STATE.user?.usuario||'sistema'};
-}
-function desempacarDatos(d){
-  if(!d)return;
-  try{const localRaw=localStorage.getItem(STORAGE_KEY);if(localRaw){const local=JSON.parse(localRaw);const localTs=local._savedAt?new Date(local._savedAt).getTime():0;const remoteTs=d._savedAt?new Date(d._savedAt).getTime():0;if(localTs>remoteTs+1000){console.warn('[JOJ] Local más nuevo');return;}}}catch(e){}
-  STATE.usuarios=d.usuarios||[];STATE.productos=d.productos||[];STATE.movimientos=d.movimientos||[];STATE.ventas=d.ventas||[];STATE.devoluciones=d.devoluciones||[];STATE.clientes=d.clientes||[];STATE.proveedores=d.proveedores||[];STATE.compras=d.compras||[];STATE.tasas=d.tasas||[];STATE.auditoria=d.auditoria||[];STATE.cierres=d.cierres||[];STATE.config={...STATE.config,...(d.config||{})};
-  if(STATE.config.tasaUSD===undefined||STATE.config.tasaUSD===null){STATE.config.tasaUSD=STATE.config.tasaBCV||36.50;}
-  if(STATE.config.tasaBCV===undefined||STATE.config.tasaBCV===null){STATE.config.tasaBCV=STATE.config.tasaUSD;}
-}
-async function guardarTodo(){
-  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(empaquetarDatos()));}catch(e){}
-  if(!FB.activo||!FB.db)return;
-  if(FB.guardando){_pendingSave=true;return;}
-  FB.guardando=true;
-  try{const ref=FB.db.collection(FIRESTORE_DOC_PATH.coleccion).doc(FIRESTORE_DOC_PATH.documento);await ref.set(empaquetarDatos(),{merge:false});FB.ultimaSync=new Date();updateSyncIndicator('ok');}
-  catch(e){console.error('[JOJ] guardarTodo:',e);updateSyncIndicator('error');}
-  finally{FB.guardando=false;if(_pendingSave){_pendingSave=false;setTimeout(guardarTodo,50);}}
-}
-async function cargarTodo(){
-  if(FB.activo&&FB.db){try{const ref=FB.db.collection(FIRESTORE_DOC_PATH.coleccion).doc(FIRESTORE_DOC_PATH.documento);const snap=await ref.get();if(snap.exists){desempacarDatos(snap.data());localStorage.setItem(STORAGE_KEY,JSON.stringify(snap.data()));updateSyncIndicator('ok');return true;}}catch(e){console.error('cargarTodo FB:',e);}}
-  try{const raw=localStorage.getItem(STORAGE_KEY);if(!raw)return false;desempacarDatos(JSON.parse(raw));return true;}catch(e){return false;}
-}
-function updateSyncIndicator(estado){let el=document.getElementById('syncIndicator');if(!el){el=document.createElement('div');el.id='syncIndicator';el.style.cssText='position:fixed;bottom:15px;right:15px;z-index:9999;background:#2d8a5c;color:white;padding:8px 14px;border-radius:20px;font-size:0.72rem;font-weight:600;cursor:pointer;';el.onclick=()=>forzarSincronizacion();document.body.appendChild(el);}el.innerHTML='<i class="fas fa-cloud"></i> '+(estado==='ok'?'Nube OK':estado==='error'?'Sin conexión':'Local');el.style.background=estado==='ok'?'#2d8a5c':estado==='error'?'#c0392b':'#5a5a5a';}
-async function forzarSincronizacion(){showLoader(true,'Sincronizando...');try{await guardarTodo();await cargarTodo();const a=document.querySelector('.nav-item.active')?.dataset.sec;if(a)renderSection(a);toast('Sincronización completada','success');}catch(e){toast('Error','error');}finally{showLoader(false);}}
-function iniciarSyncTiempoReal(){
-  if(!FB.activo||!FB.db)return;if(FB.unsubscribe)FB.unsubscribe();
-  const ref=FB.db.collection(FIRESTORE_DOC_PATH.coleccion).doc(FIRESTORE_DOC_PATH.documento);
-  FB.unsubscribe=ref.onSnapshot(snap=>{
-    if(!snap.exists)return;const d=snap.data();if(!d)return;
-    const savedBy=d._savedBy;const savedAt=d._savedAt?new Date(d._savedAt).getTime():0;
-    if(savedBy===STATE.user?.usuario&&(Date.now()-savedAt<3000))return;
-    desempacarDatos(d);localStorage.setItem(STORAGE_KEY,JSON.stringify(d));FB.ultimaSync=new Date();updateSyncIndicator('ok');
-    if(STATE.user&&STATE.ready){const activa=document.querySelector('.nav-item.active')?.dataset.sec;if(activa)renderSection(activa);const tt=document.getElementById('topTasa');if(tt)tt.textContent=getTasaUSD().toFixed(2);}
-  });
-}
-
-/* Tasa BCV automática USD */
-async function consultarTasaBCV(){
-  try{
-    const [rUsd,rEur]=await Promise.all([
-      fetch('https://ve.dolarapi.com/v1/dolares/oficial').then(r=>r.ok?r.json():null).catch(()=>null),
-      fetch('https://ve.dolarapi.com/v1/euros/oficial').then(r=>r.ok?r.json():null).catch(()=>null)
-    ]);
-    let usd=null,eur=null;
-    if(rUsd&&rUsd.promedio)usd=parseFloat(rUsd.promedio);
-    if(rEur&&rEur.promedio)eur=parseFloat(rEur.promedio);
-    if(usd){
-      STATE.config.tasaUSD=usd;STATE.config.tasaBCV=usd;
-      STATE.config.tasaAutoFuente='ve.dolarapi.com (USD oficial BCV)';
-      STATE.config.tasaAutoFecha=hoyISO();
-      if(eur)STATE.config.tasaEUR=eur;
-      await guardarTodo();
-      const tt=document.getElementById('topTasa');if(tt)tt.textContent=usd.toFixed(2);
-      toast(`Tasa USD BCV actualizada: ${usd.toFixed(2)} Bs/$`,'success');
-      return true;
-    }
-    toast('No se pudo consultar BCV, usando última tasa guardada','warning');
-    return false;
-  }catch(e){console.warn('BCV:',e);toast('Sin conexión con BCV, usando tasa guardada','warning');return false;}
-}
-function iniciarAutoTasa(){if(_tasaTimer)clearInterval(_tasaTimer);consultarTasaBCV();_tasaTimer=setInterval(consultarTasaBCV,30*60*1000);}
-
-/* Permisos */
-const PERMISOS={
-  admin_principal:{dashboard:{ver:true},inventario:{ver:true,crear:true,editar:true,eliminar:true,importar:true},ventas:{ver:true,crear:true,eliminar:true,cancelar5min:true},devoluciones:{ver:true,crear:true,eliminar:true},clientes:{ver:true,crear:true,editar:true,eliminar:true},proveedores:{ver:true,crear:true,editar:true,eliminar:true},compras:{ver:true,crear:true,editar:true,eliminar:true},movimientos:{ver:true,eliminar:true},reportes:{ver:true,exportar:true},usuarios:{ver:true,crear:true,editar:true,eliminar:true,resetPass:true},configuracion:{ver:true,editar:true},auditoria:{ver:true,exportar:true}},
-  admin:{dashboard:{ver:true},inventario:{ver:true,crear:true,editar:true,eliminar:true,importar:true},ventas:{ver:true,crear:true,eliminar:true,cancelar5min:true},devoluciones:{ver:true,crear:true,eliminar:true},clientes:{ver:true,crear:true,editar:true,eliminar:true},proveedores:{ver:true,crear:true,editar:true,eliminar:true},compras:{ver:true,crear:true,editar:true,eliminar:true},movimientos:{ver:true,eliminar:false},reportes:{ver:true,exportar:true},usuarios:{ver:true,crear:true,editar:true,eliminar:false,resetPass:true},configuracion:{ver:true,editar:true},auditoria:{ver:true,exportar:true}},
-  vendedor:{dashboard:{ver:true},inventario:{ver:true,crear:false,editar:false,eliminar:false,importar:false},ventas:{ver:true,crear:true,eliminar:false,cancelar5min:true},devoluciones:{ver:true,crear:true,eliminar:false},clientes:{ver:true,crear:true,editar:true,eliminar:false},proveedores:{ver:false},compras:{ver:false},movimientos:{ver:true,eliminar:false},reportes:{ver:true,exportar:false},usuarios:{ver:false},configuracion:{ver:false},auditoria:{ver:false}}
-};
-function puede(m,a){if(!STATE.user)return false;const p=PERMISOS[STATE.user.rol];if(!p||!p[m])return false;return !!p[m][a];}
-function esAdmin(){return STATE.user&&(STATE.user.rol==='admin'||STATE.user.rol==='admin_principal');}
-function esAdminPrincipal(){return STATE.user&&STATE.user.rol==='admin_principal';}
-function registrarAuditoria(o){
-  STATE.auditoria.push({id:uid('audit'),fechaHora:hoyISO(),usuarioId:STATE.user?.usuario||'sistema',usuarioNombre:STATE.user?.nombre||'Sistema',accion:o.accion,modulo:o.modulo,documentoId:o.documentoId||'',descripcion:o.descripcion||'',datosAntes:o.datosAntes?JSON.parse(JSON.stringify(o.datosAntes)):null,datosDespues:o.datosDespues?JSON.parse(JSON.stringify(o.datosDespues)):null,motivo:o.motivo||''});
-  if(STATE.auditoria.length>2000)STATE.auditoria=STATE.auditoria.slice(-2000);
-}
-
-/* Fusión duplicados */
-function fusionarDuplicados(){
-  const mapa=new Map();const idsEliminar=new Set();let eliminados=0;
-  STATE.productos.forEach(p=>{
-    const k=normCodigo(p.codigo);if(!k){mapa.set('__SIN_'+p.id,p);return;}
-    if(mapa.has(k)){
-      const base=mapa.get(k);
-      base.stock=(parseFloat(base.stock)||0)+(parseFloat(p.stock)||0);
-      const accBase=(base.acciones||base.numeroCaja||'').trim();const accP=(p.acciones||p.numeroCaja||'').trim();
-      if(accP&&!accBase.includes(accP)){base.acciones=accBase?accBase+' / '+accP:accP;base.numeroCaja=base.acciones;}
-      if((!base.precioCostoUSD||base.precioCostoUSD<=0)&&p.precioCostoUSD>0)base.precioCostoUSD=p.precioCostoUSD;
-      if((!base.precioVentaUSD||base.precioVentaUSD<=0)&&p.precioVentaUSD>0)base.precioVentaUSD=p.precioVentaUSD;
-      if(!base.proveedor&&p.proveedor)base.proveedor=p.proveedor;
-      if(!base.modelo&&p.modelo)base.modelo=p.modelo;
-      if(!base.nombre&&p.nombre)base.nombre=p.nombre;
-      idsEliminar.add(p.id);eliminados++;
-    } else {mapa.set(k,p);}
-  });
-  if(eliminados>0)STATE.productos=STATE.productos.filter(p=>!idsEliminar.has(p.id));
-  return {eliminados,total:STATE.productos.length};
-}
-function contarDuplicados(){const c={};STATE.productos.forEach(p=>{const k=normCodigo(p.codigo);if(k)c[k]=(c[k]||0)+1;});return Object.entries(c).filter(([,n])=>n>1);}
-
-/* Clientes automático desde ventas */
-function upsertClienteDesdeVenta(v){
-  if(!v)return;const rifKey=normCodigo(v.rif||'');let c=null;
-  if(rifKey)c=STATE.clientes.find(x=>normCodigo(x.rif)===rifKey);
-  if(!c){const telKey=String(v.telefono||'').replace(/\D/g,'');if(telKey)c=STATE.clientes.find(x=>String(x.telefono||'').replace(/\D/g,'')===telKey&&normSearch(x.nombre)===normSearch(v.cliente||''));}
-  const montoUSD=parseFloat(v.totalUSD)||0;const montoBs=parseFloat(v.totalBs)||0;
-  if(c){c.comprasRealizadas=(parseInt(c.comprasRealizadas)||0)+1;c.ultimaCompra=v.fechaHora;c.totalCompradoUSD=+((parseFloat(c.totalCompradoUSD)||0)+montoUSD).toFixed(2);c.totalCompradoBs=+((parseFloat(c.totalCompradoBs)||0)+montoBs).toFixed(2);if(!c.telefono&&v.telefono)c.telefono=v.telefono;if(!c.direccion&&v.direccion)c.direccion=v.direccion;c.updatedAt=hoyISO();}
-  else{STATE.clientes.push({id:uid('cli'),nombre:v.cliente||`${v.nombre||''} ${v.apellido||''}`.trim(),rif:v.rif||'',telefono:v.telefono||'',direccion:v.direccion||'',email:'',origen:'venta',comprasRealizadas:1,ultimaCompra:v.fechaHora,totalCompradoUSD:+montoUSD.toFixed(2),totalCompradoBs:+montoBs.toFixed(2),createdAt:hoyISO()});}
-}
-
-/* Usuarios */
-async function limpiarYCrearUsuarios(){
-  const of=USUARIOS_INICIALES.map(u=>u.usuario);const elim=[];
-  STATE.usuarios=STATE.usuarios.filter(u=>{if(of.includes(u.usuario))return true;elim.push(u.usuario);return false;});
-  let cr=0;
-  for(const u of USUARIOS_INICIALES){
-    const ex=STATE.usuarios.find(x=>x.usuario===u.usuario);
-    if(!ex){STATE.usuarios.push({id:uid('usr'),usuario:u.usuario,nombre:u.nombre,rol:u.rol,activo:true,passwordHash:await hashPassword(u.password),createdAt:hoyISO(),createdBy:'sistema',lastLogin:null});cr++;}
-    else if(u.usuario==='jlonga'&&ex.rol!=='admin_principal')ex.rol='admin_principal';
-    /* Forzar que Eduardo Rojas tenga el mismo rol que Joshua (admin) si existía como vendedor */
-    else if(u.usuario==='erojas'&&ex.rol==='vendedor')ex.rol='admin';
-  }
-  cachearUsuariosLogin();await guardarTodo();return {creados:cr,eliminados:elim.length};
-}
-function _backupUsuariosAntes(){try{const data={usuarios:STATE.usuarios,generado:hoyISO()};const b=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=`backup-usuarios-antes-bootstrap-${hoyFecha()}.json`;a.click();URL.revokeObjectURL(u);}catch(e){console.warn('Backup usuarios:',e);}}
-async function forzarBootstrapUsuarios(){
-  const noOf=STATE.usuarios.filter(u=>!USUARIOS_INICIALES.some(x=>x.usuario===u.usuario));
-  const aviso=noOf.length>0?`\n\n⚠️ Se ELIMINARÁN ${noOf.length} usuario(s): ${noOf.map(u=>u.usuario).join(', ')}`:'';
-  if(!confirm('Restaurar los 5 usuarios oficiales con sus contraseñas iniciales.'+aviso+'\n\n¿Continuar?'))return;
-  _backupUsuariosAntes();showLoader(true,'Restaurando usuarios...');
-  try{const r=await limpiarYCrearUsuarios();cargarDropdownLogin();toast('Usuarios: '+r.creados+' creados, '+r.eliminados+' eliminados','success');}finally{showLoader(false);}
-}
-function cachearUsuariosLogin(){try{const a=STATE.usuarios.filter(u=>u.activo).map(u=>({id:u.id,usuario:u.usuario,nombre:u.nombre,rol:u.rol}));localStorage.setItem(LOGIN_CACHE_KEY,JSON.stringify(a));}catch(e){}}
-function cargarDropdownLogin(){
-  const s=document.getElementById('loginUsuario');const msg=document.getElementById('loginMsg');if(!s)return;
-  let us=[];if(STATE.usuarios.length>0){us=STATE.usuarios.filter(u=>u.activo);}else{try{const c=localStorage.getItem(LOGIN_CACHE_KEY);if(c)us=JSON.parse(c);}catch(e){}}
-  if(us.length===0){s.innerHTML='<option value="">-- Cargando usuarios... --</option>';return;}
-  s.innerHTML='<option value="">-- Selecciona tu usuario --</option>';
-  us.sort((a,b)=>({admin_principal:0,admin:1,vendedor:2}[a.rol]||9)-({admin_principal:0,admin:1,vendedor:2}[b.rol]||9)).forEach(u=>{
-    const rt=u.rol==='admin_principal'?'Admin Principal':u.rol==='admin'?'Admin':'Vendedor';
-    const op=document.createElement('option');op.value=u.usuario;op.textContent=`${u.nombre} (${rt})`;s.appendChild(op);
-  });
-  if(msg)msg.textContent='';
-}
-function cargarUsuarioSeleccionado(){document.getElementById('loginMsg').textContent='';document.getElementById('loginPass').value='';document.getElementById('loginPass').focus();}
-async function doLogin(){
-  const usuario=document.getElementById('loginUsuario').value;const pass=document.getElementById('loginPass').value;const msg=document.getElementById('loginMsg');
-  msg.className='login-msg';msg.textContent='';
-  if(!usuario){msg.className='login-msg error';msg.textContent='Selecciona tu usuario';return;}
-  if(!pass){msg.className='login-msg error';msg.textContent='Escribe tu contraseña';return;}
-  const u=STATE.usuarios.find(x=>x.usuario===usuario);
-  if(!u){msg.className='login-msg error';msg.textContent='Usuario no encontrado';return;}
-  if(!u.activo){msg.className='login-msg error';msg.textContent='Usuario desactivado';return;}
-  const res=await verificarPassword(pass,u.passwordHash);
-  if(!res.ok){msg.className='login-msg error';msg.textContent='Contraseña incorrecta';return;}
-  if(res.migrar){u.passwordHash=res.nuevoHash;console.log('[JOJ] Hash migrado:',u.usuario);}
-  u.lastLogin=hoyISO();await guardarTodo();
-  STATE.user={id:u.id,usuario:u.usuario,nombre:u.nombre,rol:u.rol};
-  sessionStorage.setItem('joj_user',JSON.stringify(STATE.user));
-  msg.className='login-msg success';msg.textContent='¡Bienvenido!';
-  setTimeout(enterApp,200);
-}
-function logout(){sessionStorage.removeItem('joj_user');STATE.user=null;STATE.ready=false;document.getElementById('appScreen').style.display='none';document.getElementById('loginScreen').style.display='flex';document.getElementById('loginPass').value='';document.getElementById('loginMsg').textContent='';cargarDropdownLogin();}
-function enterApp(){
-  document.getElementById('loginScreen').style.display='none';document.getElementById('appScreen').style.display='flex';
-  document.getElementById('topUser').textContent=STATE.user.nombre;
-  const rt=STATE.user.rol==='admin_principal'?'ADMIN PRINCIPAL':STATE.user.rol==='admin'?'ADMIN':'VENDEDOR';
-  document.getElementById('topRol').textContent=rt;
-  document.getElementById('topTasa').textContent=getTasaUSD().toFixed(2);
-  buildSidebar();renderSection('dashboard');STATE.ready=true;
-}
-function buildSidebar(){
-  const it=[];it.push({g:'Principal'});
-  if(puede('dashboard','ver'))it.push({id:'dashboard',ico:'fa-gauge-high',txt:'Dashboard'});
-  if(puede('inventario','ver'))it.push({id:'inventario',ico:'fa-boxes-stacked',txt:'Inventario'});
-  if(puede('inventario','importar'))it.push({id:'importar',ico:'fa-file-import',txt:'Importar'});
-  it.push({g:'Operaciones'});
-  if(puede('ventas','ver'))it.push({id:'ventas',ico:'fa-cash-register',txt:'Ventas'});
-  if(puede('devoluciones','ver'))it.push({id:'devoluciones',ico:'fa-rotate-left',txt:'Devoluciones'});
-  if(puede('clientes','ver'))it.push({id:'clientes',ico:'fa-users',txt:'Clientes'});
-  if(puede('proveedores','ver'))it.push({id:'proveedores',ico:'fa-truck-field',txt:'Proveedores'});
-  it.push({g:'Administración'});
-  if(puede('compras','ver'))it.push({id:'compras',ico:'fa-truck',txt:'Compras'});
-  if(puede('movimientos','ver'))it.push({id:'movimientos',ico:'fa-right-left',txt:'Movimientos'});
-  if(puede('reportes','ver'))it.push({id:'reportes',ico:'fa-chart-line',txt:'Reportes'});
-  if(esAdmin()){it.push({g:'Sistema'});if(puede('auditoria','ver'))it.push({id:'auditoria',ico:'fa-clipboard-check',txt:'Auditoría'});if(puede('usuarios','ver'))it.push({id:'usuarios',ico:'fa-user-shield',txt:'Usuarios'});if(puede('configuracion','ver'))it.push({id:'configuracion',ico:'fa-gear',txt:'Configuración'});}
-  document.getElementById('sidebar').innerHTML=it.map(x=>x.g?`<div class="nav-group">${x.g}</div>`:`<div class="nav-item" data-sec="${x.id}" onclick="renderSection('${x.id}')"><i class="fas ${x.ico}"></i><span>${x.txt}</span></div>`).join('');
-}
-function renderSection(sec){
-  document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.sec===sec));
-  const main=document.getElementById('mainContent');
-  const fn={dashboard:renderDashboard,inventario:renderInventario,importar:renderImportar,ventas:renderVentas,devoluciones:renderDevoluciones,clientes:renderClientes,proveedores:renderProveedores,compras:renderCompras,movimientos:renderMovimientos,reportes:renderReportes,usuarios:renderUsuarios,configuracion:renderConfiguracion,auditoria:renderAuditoria}[sec];
-  if(fn)fn(main);
-}
-</script>
-
-<script>
-/* ================================================================
-   PARTE 2: MÓDULOS
+   PARTE 2: MÓDULOS — v13 con Venta en espera
    ================================================================ */
 
 /* ---------- DASHBOARD ---------- */
@@ -493,6 +26,7 @@ function renderDashboard(main){
     </div>
   </div>
   ${dups>0?`<div class="warn-box"><strong>⚠️ Hay ${dups} código(s) duplicado(s).</strong> <button class="btn btn-sm btn-warning" onclick="renderSection('inventario')">Ir a Inventario</button></div>`:''}
+  ${STATE.ventasEnEspera.length>0?`<div class="info-box"><strong>⏸️ ${STATE.ventasEnEspera.length} venta(s) en espera</strong> <button class="btn btn-sm btn-info" onclick="verVentasEnEspera()">Ver esperas</button></div>`:''}
   <div class="cards-grid">
     <div class="stat-card"><div class="label">Ventas Hoy USD</div><div class="value">${fmtUSD(thUSD)}</div><div class="sub">${vh.length} transacciones</div></div>
     <div class="stat-card green"><div class="label">Ventas Hoy Bs</div><div class="value" style="font-size:1.3rem;">${fmtBs(thBs)}</div></div>
@@ -561,7 +95,7 @@ function abrirModalTasa(){document.getElementById('inputTasaBCV').value=getTasaU
 async function actualizarTasaBCVManual(){const ok=await consultarTasaBCV();if(ok){document.getElementById('inputTasaBCV').value=getTasaUSD().toFixed(2);document.getElementById('inputTasaEUR').value=getTasaEUR().toFixed(2);const info=document.getElementById('tasaAutoInfo');info.innerHTML=`Última automática: <strong>${STATE.config.tasaAutoFecha?fmtFecha(STATE.config.tasaAutoFecha):'nunca'}</strong><br>Fuente: ${STATE.config.tasaAutoFuente||'--'}`;}}
 async function guardarTasaRapida(){const v=parseFloat(document.getElementById('inputTasaBCV').value);if(!v||v<=0){toast('Tasa inválida','error');return;}STATE.config.tasaUSD=v;STATE.config.tasaBCV=v;await guardarTodo();document.getElementById('topTasa').textContent=v.toFixed(2);closeModal('modalTasa');toast('Tasa USD actualizada','success');const a=document.querySelector('.nav-item.active')?.dataset.sec;if(a)renderSection(a);}
 
-/* ---------- USUARIOS (con botón Ver actividad) ---------- */
+/* ---------- USUARIOS ---------- */
 function renderUsuarios(main){
   if(!puede('usuarios','ver')){main.innerHTML='<div class="section active"><div class="empty-state"><i class="fas fa-lock"></i>Sin permiso</div></div>';return;}
   main.innerHTML=`<div class="section active"><h2 class="page-title"><i class="fas fa-user-shield"></i> Usuarios</h2>
@@ -587,14 +121,7 @@ function renderTablaUsuarios(){
     return `<tr><td><strong>${u.usuario}</strong></td><td>${u.nombre||'-'}</td><td><span class="badge ${b}">${rt}</span></td><td>${u.activo?'<span class="badge badge-green">Activo</span>':'<span class="badge badge-gray">Inactivo</span>'}</td><td>${u.lastLogin?fmtFecha(u.lastLogin):'Nunca'}</td><td>${verAct}<button class="btn btn-sm btn-warning" onclick="openResetPass('${u.id}')"><i class="fas fa-key"></i></button><button class="btn btn-sm btn-primary" onclick="openEditUsuario('${u.id}')"><i class="fas fa-edit"></i></button>${pe?`<button class="btn btn-sm btn-danger" onclick="confirmDelUsuario('${u.id}')"><i class="fas fa-trash"></i></button>`:''}</td></tr>`;
   }).join('');
 }
-function verActividadUsuario(usuario){
-  if(!esAdmin()){toast('Sin permiso','error');return;}
-  renderSection('auditoria');
-  setTimeout(()=>{
-    const sel=document.getElementById('audUsuario');if(sel){sel.value=usuario;renderTablaAuditoria();}
-    toast('Mostrando actividad de '+usuario,'info');
-  },50);
-}
+function verActividadUsuario(usuario){if(!esAdmin()){toast('Sin permiso','error');return;}renderSection('auditoria');setTimeout(()=>{const sel=document.getElementById('audUsuario');if(sel){sel.value=usuario;renderTablaAuditoria();}toast('Mostrando actividad de '+usuario,'info');},50);}
 function openNuevoUsuario(){if(!puede('usuarios','crear')){toast('Sin permiso','error');return;}document.getElementById('modalUsuarioTitle').textContent='Nuevo Usuario';document.getElementById('uNombre').value='';document.getElementById('uRol').value='vendedor';document.getElementById('uActivo').value='true';document.getElementById('uPass').value='';document.getElementById('uPass2').value='';document.getElementById('uMsg').textContent='';document.getElementById('uMsg').dataset.editId='';openModal('modalUsuario');}
 function openEditUsuario(id){if(!puede('usuarios','editar')){toast('Sin permiso','error');return;}const u=STATE.usuarios.find(x=>x.id===id);if(!u)return;document.getElementById('modalUsuarioTitle').textContent='Editar Usuario';document.getElementById('uNombre').value=u.nombre||'';document.getElementById('uRol').value=u.rol;document.getElementById('uActivo').value=u.activo?'true':'false';document.getElementById('uPass').value='';document.getElementById('uPass2').value='';document.getElementById('uMsg').textContent='';document.getElementById('uMsg').dataset.editId=id;openModal('modalUsuario');}
 function openResetPass(id){const u=STATE.usuarios.find(x=>x.id===id);if(!u)return;if(!esAdminPrincipal()&&u.rol==='admin_principal'){toast('Solo Admin Principal','error');return;}document.getElementById('modalUsuarioTitle').textContent='Resetear pass: '+u.nombre;document.getElementById('uNombre').value=u.nombre||'';document.getElementById('uRol').value=u.rol;document.getElementById('uActivo').value=u.activo?'true':'false';document.getElementById('uPass').value='';document.getElementById('uPass2').value='';document.getElementById('uMsg').textContent='';document.getElementById('uMsg').dataset.editId=id;openModal('modalUsuario');}
@@ -779,9 +306,10 @@ function renderVentas(main){
   if(!puede('ventas','ver')){main.innerHTML='<div class="section active"><div class="empty-state"><i class="fas fa-lock"></i>Sin permiso</div></div>';return;}
   const hoy=hoyFecha();const vh=STATE.ventas.filter(v=>v.fechaHora&&v.fechaHora.startsWith(hoy)&&v.estado!=='cancelada');const thUSD=vh.reduce((s,v)=>s+(parseFloat(v.totalUSD)||0),0);
   main.innerHTML=`<div class="section active"><h2 class="page-title"><i class="fas fa-cash-register"></i> Ventas</h2>
-  <div class="cards-grid"><div class="stat-card green"><div class="label">Ventas Hoy</div><div class="value">${fmtUSD(thUSD)}</div></div><div class="stat-card"><div class="label">Total Ventas</div><div class="value">${STATE.ventas.length}</div></div></div>
+  <div class="cards-grid"><div class="stat-card green"><div class="label">Ventas Hoy</div><div class="value">${fmtUSD(thUSD)}</div></div><div class="stat-card"><div class="label">Total Ventas</div><div class="value">${STATE.ventas.length}</div></div>${STATE.ventasEnEspera.length>0?`<div class="stat-card blue"><div class="label">En espera</div><div class="value">${STATE.ventasEnEspera.length}</div><div class="sub"><button class="btn btn-sm btn-info" onclick="verVentasEnEspera()">Ver</button></div></div>`:''}</div>
   <div class="filters-bar">
     ${puede('ventas','crear')?`<button class="btn btn-primary" onclick="openNuevaVenta()"><i class="fas fa-plus"></i> Nueva Venta</button>`:''}
+    ${STATE.ventasEnEspera.length>0?`<button class="btn btn-info btn-sm" onclick="verVentasEnEspera()"><i class="fas fa-clock"></i> En espera (${STATE.ventasEnEspera.length})</button>`:''}
     <input type="text" id="ventaBusca" placeholder="Buscar cliente/vendedor/factura..." oninput="renderTablaVentas()">
     <input type="text" id="ventaFacturaExacta" placeholder="Buscar N° factura exacto" oninput="renderTablaVentas()">
     <select id="ventaEstado" onchange="renderTablaVentas()"><option value="">Todos</option><option value="ok">Activas</option><option value="cancelada">Canceladas</option></select>
@@ -831,7 +359,16 @@ function openNuevaVenta(){
   <div class="form-row"><div class="form-group full"><label>Productos seleccionados / resultados</label><div id="vItems" class="venta-items-list"></div></div></div>
   <div class="info-box" id="vTotales" style="margin-top:12px;padding:16px 20px;"><div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Subtotal USD:</span><strong id="vSub">$0.00</strong></div><div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>IVA (${STATE.config.iva}%) USD:</span><strong id="vIva">$0.00</strong></div><div style="display:flex;justify-content:space-between;font-size:1.15rem;margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;"><span>Total USD:</span><strong id="vTotalUSD">$0.00</strong></div><div style="display:flex;justify-content:space-between;"><span>Total Bs:</span><strong id="vTotalBs">Bs 0.00</strong></div><div style="display:flex;justify-content:space-between;font-size:.82rem;color:#6b6b6b;"><span>Tasa USD aplicada:</span><strong id="vTasa">--</strong></div></div>
   <div id="vMsg" class="login-msg"></div>
-  <div class="modal-foot" style="padding:15px 0 0;border-top:1px solid #eaeef2;"><button class="btn btn-secondary" onclick="closeModal('modalGeneric')">Cancelar</button><button class="btn btn-success" onclick="guardarVenta()"><i class="fas fa-save"></i> Registrar Venta</button></div>`;
+  <div class="modal-foot" style="padding:15px 0 0;border-top:1px solid #eaeef2;justify-content:space-between;flex-wrap:wrap;">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-warning" onclick="ponerVentaEnEspera()"><i class="fas fa-pause-circle"></i> Poner en espera</button>
+      <button class="btn btn-info" onclick="verVentasEnEspera()"><i class="fas fa-clock"></i> En espera (${STATE.ventasEnEspera.length})</button>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-secondary" onclick="closeModal('modalGeneric')">Cancelar</button>
+      <button class="btn btn-success" onclick="guardarVenta()"><i class="fas fa-save"></i> Registrar Venta</button>
+    </div>
+  </div>`;
   document.getElementById('vItems').innerHTML='<div class="empty-state" style="padding:24px 10px;"><i class="fas fa-search"></i>Escribe en el buscador para encontrar un producto...</div>';
   openModal('modalGeneric');setTimeout(()=>{const el=document.getElementById('vBuscaProd');if(el)el.focus();},100);
 }
@@ -912,6 +449,63 @@ function cancelarVenta(id){
 function exportarVentasExcel(){if(STATE.ventas.length===0){toast('Sin ventas','warning');return;}const d=STATE.ventas.map(v=>({Factura:v.numeroFactura,Control:v.numeroControl||'',Fecha:v.fechaHora,Cliente:v.cliente||`${v.nombre||''} ${v.apellido||''}`.trim(),Nombre:v.nombre||'',Apellido:v.apellido||'',RIF:v.rif||'',Telefono:v.telefono||'',Direccion:v.direccion||'',Vendedor:v.vendedorNombre,Metodo:v.metodoPago,SubtotalUSD:v.subtotalUSD,IVAUSD:v.ivaUSD,TotalUSD:v.totalUSD,TotalBs:v.totalBs,TasaUSD:v.tasaBCV,Estado:v.estado}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d),'Ventas');XLSX.writeFile(wb,`ventas-${hoyFecha()}.xlsx`);toast('Excel exportado','success');}
 function exportarVentasPDF(){if(STATE.ventas.length===0){toast('Sin ventas','warning');return;}const {jsPDF}=window.jspdf;const doc=new jsPDF('landscape');doc.setFontSize(16);doc.text('Ventas — '+STATE.config.empresa,14,15);doc.setFontSize(9);doc.text(`Generado: ${new Date().toLocaleString('es-VE')} | Registros: ${STATE.ventas.length}`,14,22);const td=STATE.ventas.slice(0,500).map(v=>[v.numeroFactura||'',v.numeroControl||'',fmtFecha(v.fechaHora),v.cliente||'',v.rif||'',v.vendedorNombre||'',v.metodoPago||'',fmtUSD(v.subtotalUSD),fmtUSD(v.ivaUSD),fmtUSD(v.totalUSD),fmtBs(v.totalBs),String((parseFloat(v.tasaBCV)||0).toFixed(2))]);doc.autoTable({head:[['Factura','Control','Fecha','Cliente','RIF','Vendedor','Método','Subtotal $','IVA $','Total $','Total Bs','Tasa USD']],body:td,startY:28,headStyles:{fillColor:[26,26,26]},styles:{fontSize:7}});doc.save(`ventas-${hoyFecha()}.pdf`);toast('PDF exportado','success');}
 
+/* ---------- VENTAS EN ESPERA ---------- */
+function _leerFormularioVentaEnEspera(){
+  const nombre=document.getElementById('vClienteNombre')?.value.trim()||'';
+  const apellido=document.getElementById('vClienteApellido')?.value.trim()||'';
+  const rif=document.getElementById('vClienteRif')?.value.trim()||'';
+  const direccion=document.getElementById('vClienteDir')?.value.trim()||'';
+  const telefono=document.getElementById('vClienteTel')?.value.trim()||'';
+  const metodoPago=document.getElementById('vMetodo')?.value||'Efectivo USD';
+  _syncVentaSel();
+  const items=[];
+  Object.entries(window._ventaSel).forEach(([id,cant])=>{const p=STATE.productos.find(x=>x.id===id);const c=parseFloat(cant)||0;if(p&&c>0)items.push({productoId:p.id,codigo:p.codigo,descripcion:p.nombre,cantidad:c,precioUSD:parseFloat(p.precioVentaUSD)||0,subtotal:c*(parseFloat(p.precioVentaUSD)||0)});});
+  return {nombre,apellido,rif,direccion,telefono,metodoPago,items};
+}
+function ponerVentaEnEspera(){
+  const f=_leerFormularioVentaEnEspera();
+  if(f.items.length===0){toast('Agrega al menos un producto para poner en espera','warning');return;}
+  const espera={id:uid('esp'),fechaHora:hoyISO(),usuario:STATE.user.usuario,usuarioNombre:STATE.user.nombre,nombre:f.nombre,apellido:f.apellido,rif:f.rif,direccion:f.direccion,telefono:f.telefono,cliente:`${f.nombre} ${f.apellido}`.trim()||'Cliente en espera',metodoPago:f.metodoPago,items:f.items};
+  STATE.ventasEnEspera.push(espera);
+  registrarAuditoria({accion:'VENTA_EN_ESPERA',modulo:'ventas',documentoId:espera.id,descripcion:`Venta en espera de ${espera.cliente} (${espera.items.length} productos)`,datosAntes:null,datosDespues:espera});
+  guardarTodo();window._ventaSel={};closeModal('modalGeneric');
+  toast(`Venta de ${espera.cliente} puesta en espera (${STATE.ventasEnEspera.length} en espera)`,'info');
+}
+function verVentasEnEspera(){
+  if(STATE.ventasEnEspera.length===0){toast('No hay ventas en espera','info');return;}
+  document.getElementById('modalGenericTitle').textContent='Ventas en espera ('+STATE.ventasEnEspera.length+')';
+  const mBox=document.querySelector('#modalGeneric .modal-box');if(mBox) mBox.style.maxWidth='820px';
+  document.getElementById('modalGenericBody').innerHTML=`
+    <div class="info-box">Selecciona una venta en espera para retomarla. Los productos no se descuentan del stock hasta que registres la venta.</div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Fecha</th><th>Cliente</th><th>Usuario</th><th>Productos</th><th>Total aprox.</th><th></th></tr></thead>
+      <tbody>${STATE.ventasEnEspera.map(e=>{const tot=e.items.reduce((s,i)=>s+(parseFloat(i.subtotal)||0),0);const tasa=getTasaUSD();return `<tr><td>${fmtFecha(e.fechaHora)}</td><td><strong>${e.cliente||'-'}</strong><br><small>${e.rif||''}${e.telefono?' · '+e.telefono:''}</small></td><td>${e.usuarioNombre||e.usuario||'-'}</td><td>${e.items.length} prod.<br><small>${e.items.slice(0,3).map(i=>i.codigo).join(', ')}${e.items.length>3?'...':''}</small></td><td><strong>${fmtUSD(tot)}</strong><br><small>${fmtBs(tot*tasa)}</small></td><td><button class="btn btn-sm btn-primary" onclick="retomarVentaEnEspera('${e.id}')"><i class="fas fa-play"></i> Retomar</button> <button class="btn btn-sm btn-danger" onclick="descartarVentaEnEspera('${e.id}')"><i class="fas fa-trash"></i></button></td></tr>`;}).join('')}</tbody>
+    </table></div>
+    <div class="modal-foot" style="padding:15px 0 0;border-top:1px solid #eaeef2;"><button class="btn btn-secondary" onclick="closeModal('modalGeneric')">Cerrar</button></div>`;
+  openModal('modalGeneric');
+}
+function retomarVentaEnEspera(id){
+  const esp=STATE.ventasEnEspera.find(e=>e.id===id);if(!esp){toast('No encontrada','error');return;}
+  for(const it of esp.items){const p=STATE.productos.find(x=>x.id===it.productoId);if(!p){toast('Producto ya no existe: '+it.descripcion,'error');return;}if((parseFloat(p.stock)||0)<it.cantidad){toast(`Sin stock suficiente de ${p.nombre} (disponible ${p.stock})`,'warning');return;}}
+  STATE.ventasEnEspera=STATE.ventasEnEspera.filter(e=>e.id!==id);guardarTodo();
+  openNuevaVenta();
+  setTimeout(()=>{
+    document.getElementById('vClienteNombre').value=esp.nombre||'';
+    document.getElementById('vClienteApellido').value=esp.apellido||'';
+    document.getElementById('vClienteRif').value=esp.rif||'';
+    document.getElementById('vClienteDir').value=esp.direccion||'';
+    document.getElementById('vClienteTel').value=esp.telefono||'';
+    document.getElementById('vMetodo').value=esp.metodoPago||'Efectivo USD';
+    window._ventaSel={};
+    esp.items.forEach(it=>{window._ventaSel[it.productoId]=it.cantidad;});
+    const cont=document.getElementById('vItems');
+    cont.innerHTML=esp.items.map(it=>{const p=STATE.productos.find(x=>x.id===it.productoId);if(!p)return '';return `<div class="venta-item-row"><input type="checkbox" class="vchk" data-id="${p.id}" checked onchange="recalcVenta()"><div class="venta-item-info"><div class="venta-item-cod"><strong>${p.codigo||''}</strong> — ${p.nombre||''}</div><div class="venta-item-meta"><span><strong>Stock:</strong> ${p.stock}</span><span>·</span><span><strong>Precio:</strong> ${fmtUSD(p.precioVentaUSD)}</span></div></div><div class="venta-item-qty"><label>Cant.</label><input type="number" class="vqty" data-id="${p.id}" min="1" value="${it.cantidad}" oninput="recalcVenta()"></div></div>`;}).join('');
+    cont.querySelectorAll('.vchk').forEach(chk=>{chk.onchange=function(){const q=cont.querySelector(`.vqty[data-id="${this.dataset.id}"]`);q.disabled=!this.checked;if(!this.checked)q.value=1;recalcVenta();};});
+    recalcVenta();toast('Venta retomada','success');
+  },100);
+}
+function descartarVentaEnEspera(id){const esp=STATE.ventasEnEspera.find(e=>e.id===id);if(!esp)return;if(!confirm('¿Descartar la venta en espera de '+esp.cliente+'?'))return;STATE.ventasEnEspera=STATE.ventasEnEspera.filter(e=>e.id!==id);registrarAuditoria({accion:'DESCARTAR_ESPERA',modulo:'ventas',documentoId:esp.id,descripcion:`Venta en espera descartada de ${esp.cliente}`,datosAntes:esp,datosDespues:null});guardarTodo();toast('Venta en espera descartada','info');verVentasEnEspera();}
+
 /* ---------- DEVOLUCIONES ---------- */
 function renderDevoluciones(main){if(!puede('devoluciones','ver')){main.innerHTML='<div class="section active"><div class="empty-state"><i class="fas fa-lock"></i>Sin permiso</div></div>';return;}main.innerHTML=`<div class="section active"><h2 class="page-title"><i class="fas fa-rotate-left"></i> Devoluciones</h2><div class="filters-bar">${puede('devoluciones','crear')?`<button class="btn btn-primary" onclick="openNuevaDevolucion()"><i class="fas fa-plus"></i> Nueva Devolución</button>`:''}<input type="text" id="devBusca" placeholder="Buscar..." oninput="renderTablaDevoluciones()"></div><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Venta</th><th>Cliente</th><th>Producto</th><th>Cant</th><th>Motivo</th><th>Monto</th><th>Acciones</th></tr></thead><tbody id="tbodyDevoluciones"></tbody></table></div></div>`;renderTablaDevoluciones();}
 function renderTablaDevoluciones(){const tb=document.getElementById('tbodyDevoluciones');if(!tb)return;const f=normSearch(document.getElementById('devBusca')?.value||'');let l=[...STATE.devoluciones].sort((a,b)=>new Date(b.fechaHora)-new Date(a.fechaHora));l=l.filter(d=>!f||normSearch(d.cliente||'').includes(f)||normSearch(d.producto||'').includes(f));if(l.length===0){tb.innerHTML='<tr><td colspan="8" class="empty-state"><i class="fas fa-inbox"></i>Sin devoluciones</td></tr>';return;}tb.innerHTML=l.slice(0,500).map(d=>`<tr><td>${fmtFecha(d.fechaHora)}</td><td>${d.numeroFactura||'-'}</td><td>${d.cliente||'-'}</td><td>${d.producto||'-'}</td><td>${d.cantidad||0}</td><td>${d.motivo||'-'}</td><td>${fmtUSD(d.montoUSD)}</td><td><button class="btn btn-sm btn-danger" onclick="eliminarDevolucion('${d.id}')"><i class="fas fa-trash"></i></button></td></tr>`).join('');}
@@ -982,7 +576,7 @@ function limpiarFiltrosMov(){['movBusca','movTipo','movDesde','movHasta'].forEac
 function renderTablaMovimientos(){const tb=document.getElementById('tbodyMovimientos');if(!tb)return;const f=normSearch(document.getElementById('movBusca')?.value||'');const t=document.getElementById('movTipo')?.value||'';const d1=document.getElementById('movDesde')?.value||'';const d2=document.getElementById('movHasta')?.value||'';let lista=[...STATE.movimientos].sort((a,b)=>new Date(b.fechaHora)-new Date(a.fechaHora));lista=lista.filter(m=>{if(f&&!normSearch(m.producto||'').includes(f)&&!normSearch(m.codigo||'').includes(f))return false;if(t&&m.tipo!==t)return false;if(d1&&m.fechaHora&&m.fechaHora.split('T')[0]<d1)return false;if(d2&&m.fechaHora&&m.fechaHora.split('T')[0]>d2)return false;return true;});if(lista.length===0){tb.innerHTML='<tr><td colspan="8" class="empty-state"><i class="fas fa-inbox"></i>Sin movimientos</td></tr>';return;}const badges={entrada:'badge-green',salida:'badge-red',ajuste:'badge-orange',venta:'badge-blue',devolucion:'badge-purple',compra:'badge-green',cancelacion:'badge-red'};const totalMov=lista.length;const mostrados=lista.slice(0,500);tb.innerHTML=mostrados.map(m=>`<tr><td>${fmtFecha(m.fechaHora)}</td><td><span class="badge ${badges[m.tipo]||'badge-gray'}">${(m.tipo||'').toUpperCase()}</span></td><td><strong>${m.codigo||'-'}</strong></td><td>${m.producto||'-'}</td><td>${m.cantidad||0}</td><td>${m.stockAntes!==undefined?m.stockAntes:'-'}</td><td>${m.stockDespues!==undefined?m.stockDespues:'-'}</td><td>${m.motivo||''}<br><small style="color:#7f8c8d;">${m.usuarioNombre||''}</small></td></tr>`).join('');if(totalMov>500){tb.innerHTML+=`<tr><td colspan="8" style="text-align:center;background:#fdf4e3;color:#d97706;font-weight:600;">Mostrando 500 de ${totalMov}. Usa los filtros para refinar.</td></tr>`;}}
 function exportarMovExcel(){if(STATE.movimientos.length===0){toast('Sin movimientos','warning');return;}const data=STATE.movimientos.map(m=>({Fecha:m.fechaHora,Tipo:m.tipo,Codigo:m.codigo||'',Producto:m.producto||'',Cantidad:m.cantidad||0,Stock_Antes:m.stockAntes||'',Stock_Despues:m.stockDespues||'',Motivo:m.motivo||'',Usuario:m.usuarioNombre||''}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(data),'Movimientos');XLSX.writeFile(wb,`movimientos-${hoyFecha()}.xlsx`);toast('Excel exportado','success');}
 
-/* ---------- REPORTES Z, X y DETALLADO ---------- */
+/* ---------- REPORTES ---------- */
 function renderReportes(main){
   if(!puede('reportes','ver')){main.innerHTML='<div class="section active"><div class="empty-state"><i class="fas fa-lock"></i>Sin permiso</div></div>';return;}
   const hoy=hoyFecha();
@@ -1059,7 +653,7 @@ async function saveConfig(){if(!puede('configuracion','editar')){toast('Sin perm
 function exportarBackup(){const b=new Blob([JSON.stringify(empaquetarDatos(),null,2)],{type:'application/json'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=`backup-joj-${hoyFecha()}.json`;a.click();URL.revokeObjectURL(u);toast('Backup exportado','success');}
 function importarBackup(evt){const f=evt.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=async(e)=>{try{const d=JSON.parse(e.target.result);if(!confirm('¿Importar backup? Se sobrescribirán los datos actuales.')){evt.target.value='';return;}desempacarDatos(d);await guardarTodo();toast('Backup importado','success');const a=document.querySelector('.nav-item.active')?.dataset.sec;if(a)renderSection(a);}catch(err){toast('Error: '+err.message,'error');}evt.target.value='';};rd.readAsText(f);}
 
-/* ---------- AUDITORÍA (con filtro por usuario y resumen) ---------- */
+/* ---------- AUDITORÍA ---------- */
 function renderAuditoria(main){
   if(!puede('auditoria','ver')){main.innerHTML='<div class="section active"><div class="empty-state"><i class="fas fa-lock"></i>Sin permiso</div></div>';return;}
   const usuariosAud=[...new Set(STATE.auditoria.map(a=>a.usuarioId).filter(Boolean))].sort();
@@ -1081,51 +675,10 @@ function renderAuditoria(main){
   renderTablaAuditoria();
 }
 function limpiarFiltrosAud(){['audBusca','audUsuario','audModulo','audDesde','audHasta'].forEach(i=>{const e=document.getElementById(i);if(e)e.value='';});const r=document.getElementById('audResumen');if(r)r.innerHTML='';renderTablaAuditoria();}
-function _filtrarAuditoria(){
-  const f=normSearch(document.getElementById('audBusca')?.value||'');
-  const u=document.getElementById('audUsuario')?.value||'';
-  const m=document.getElementById('audModulo')?.value||'';
-  const d1=document.getElementById('audDesde')?.value||'';const d2=document.getElementById('audHasta')?.value||'';
-  return [...STATE.auditoria].sort((a,b)=>new Date(b.fechaHora)-new Date(a.fechaHora)).filter(a=>{
-    if(f&&!normSearch(a.usuarioNombre||'').includes(f)&&!normSearch(a.descripcion||'').includes(f)&&!normSearch(a.accion||'').includes(f)&&!normSearch(a.modulo||'').includes(f))return false;
-    if(u&&a.usuarioId!==u)return false;
-    if(m&&a.modulo!==m)return false;
-    if(d1&&a.fechaHora&&a.fechaHora.slice(0,10)<d1)return false;
-    if(d2&&a.fechaHora&&a.fechaHora.slice(0,10)>d2)return false;
-    return true;
-  });
-}
-function renderTablaAuditoria(){
-  const tb=document.getElementById('tbodyAuditoria');if(!tb)return;const l=_filtrarAuditoria();
-  if(l.length===0){tb.innerHTML='<tr><td colspan="6" class="empty-state"><i class="fas fa-inbox"></i>Sin registros</td></tr>';return;}
-  tb.innerHTML=l.slice(0,500).map(a=>`<tr><td>${fmtFecha(a.fechaHora)}</td><td><strong>${a.usuarioNombre||a.usuarioId||'-'}</strong><br><small>${a.usuarioId||''}</small></td><td><span class="badge badge-blue">${a.accion||'-'}</span></td><td>${a.modulo||'-'}</td><td>${a.descripcion||'-'}</td><td>${a.motivo||'-'}</td></tr>`).join('');
-  if(l.length>500)tb.innerHTML+=`<tr><td colspan="6" style="text-align:center;background:#fdf4e3;color:#d97706;font-weight:600;">Mostrando 500 de ${l.length}.</td></tr>`;
-}
-function mostrarResumenPorUsuario(){
-  if(!esAdminPrincipal()){toast('Solo Admin Principal','error');return;}
-  const porUsr={};
-  STATE.auditoria.forEach(a=>{
-    const k=a.usuarioId||'sistema';
-    porUsr[k]=porUsr[k]||{nombre:a.usuarioNombre||k,total:0,modulos:{},ultima:a.fechaHora,acciones:{}};
-    porUsr[k].total++;
-    porUsr[k].modulos[a.modulo||'otro']=(porUsr[k].modulos[a.modulo||'otro']||0)+1;
-    porUsr[k].acciones[a.accion||'otro']=(porUsr[k].acciones[a.accion||'otro']||0)+1;
-    if(new Date(a.fechaHora)>new Date(porUsr[k].ultima))porUsr[k].ultima=a.fechaHora;
-  });
-  const filas=Object.entries(porUsr).sort((a,b)=>b[1].total-a[1].total);
-  document.getElementById('audResumen').innerHTML=`<div class="info-box"><strong>Resumen de actividad por usuario</strong> (todas las fechas)</div>
-  <div class="table-wrap" style="margin-bottom:16px;"><table>
-    <thead><tr><th>Usuario</th><th>Nombre</th><th>Total acciones</th><th>Módulos usados</th><th>Acciones más frecuentes</th><th>Última actividad</th><th></th></tr></thead>
-    <tbody>${filas.length===0?'<tr><td colspan="7" class="empty-state">Sin registros</td></tr>':filas.map(([id,v])=>{
-      const mods=Object.entries(v.modulos).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${k}(${n})`).join(', ');
-      const accs=Object.entries(v.acciones).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>`${k}(${n})`).join(', ');
-      return `<tr><td><strong>${id}</strong></td><td>${v.nombre||'-'}</td><td><span class="badge badge-blue">${v.total}</span></td><td><small>${mods}</small></td><td><small>${accs}</small></td><td>${fmtFecha(v.ultima)}</td><td><button class="btn btn-sm btn-primary" onclick="filtrarAuditoriaPorUsuario('${id}')"><i class="fas fa-filter"></i> Ver</button></td></tr>`;
-    }).join('')}</tbody>
-  </table></div>`;
-}
-function filtrarAuditoriaPorUsuario(usuario){
-  const sel=document.getElementById('audUsuario');if(sel){sel.value=usuario;renderTablaAuditoria();toast('Filtrando actividad de '+usuario,'info');}
-}
+function _filtrarAuditoria(){const f=normSearch(document.getElementById('audBusca')?.value||'');const u=document.getElementById('audUsuario')?.value||'';const m=document.getElementById('audModulo')?.value||'';const d1=document.getElementById('audDesde')?.value||'';const d2=document.getElementById('audHasta')?.value||'';return [...STATE.auditoria].sort((a,b)=>new Date(b.fechaHora)-new Date(a.fechaHora)).filter(a=>{if(f&&!normSearch(a.usuarioNombre||'').includes(f)&&!normSearch(a.descripcion||'').includes(f)&&!normSearch(a.accion||'').includes(f)&&!normSearch(a.modulo||'').includes(f))return false;if(u&&a.usuarioId!==u)return false;if(m&&a.modulo!==m)return false;if(d1&&a.fechaHora&&a.fechaHora.slice(0,10)<d1)return false;if(d2&&a.fechaHora&&a.fechaHora.slice(0,10)>d2)return false;return true;});}
+function renderTablaAuditoria(){const tb=document.getElementById('tbodyAuditoria');if(!tb)return;const l=_filtrarAuditoria();if(l.length===0){tb.innerHTML='<tr><td colspan="6" class="empty-state"><i class="fas fa-inbox"></i>Sin registros</td></tr>';return;}tb.innerHTML=l.slice(0,500).map(a=>`<tr><td>${fmtFecha(a.fechaHora)}</td><td><strong>${a.usuarioNombre||a.usuarioId||'-'}</strong><br><small>${a.usuarioId||''}</small></td><td><span class="badge badge-blue">${a.accion||'-'}</span></td><td>${a.modulo||'-'}</td><td>${a.descripcion||'-'}</td><td>${a.motivo||'-'}</td></tr>`).join('');if(l.length>500)tb.innerHTML+=`<tr><td colspan="6" style="text-align:center;background:#fdf4e3;color:#d97706;font-weight:600;">Mostrando 500 de ${l.length}.</td></tr>`;}
+function mostrarResumenPorUsuario(){if(!esAdminPrincipal()){toast('Solo Admin Principal','error');return;}const porUsr={};STATE.auditoria.forEach(a=>{const k=a.usuarioId||'sistema';porUsr[k]=porUsr[k]||{nombre:a.usuarioNombre||k,total:0,modulos:{},ultima:a.fechaHora,acciones:{}};porUsr[k].total++;porUsr[k].modulos[a.modulo||'otro']=(porUsr[k].modulos[a.modulo||'otro']||0)+1;porUsr[k].acciones[a.accion||'otro']=(porUsr[k].acciones[a.accion||'otro']||0)+1;if(new Date(a.fechaHora)>new Date(porUsr[k].ultima))porUsr[k].ultima=a.fechaHora;});const filas=Object.entries(porUsr).sort((a,b)=>b[1].total-a[1].total);document.getElementById('audResumen').innerHTML=`<div class="info-box"><strong>Resumen de actividad por usuario</strong> (todas las fechas)</div><div class="table-wrap" style="margin-bottom:16px;"><table><thead><tr><th>Usuario</th><th>Nombre</th><th>Total acciones</th><th>Módulos usados</th><th>Acciones más frecuentes</th><th>Última actividad</th><th></th></tr></thead><tbody>${filas.length===0?'<tr><td colspan="7" class="empty-state">Sin registros</td></tr>':filas.map(([id,v])=>{const mods=Object.entries(v.modulos).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${k}(${n})`).join(', ');const accs=Object.entries(v.acciones).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>`${k}(${n})`).join(', ');return `<tr><td><strong>${id}</strong></td><td>${v.nombre||'-'}</td><td><span class="badge badge-blue">${v.total}</span></td><td><small>${mods}</small></td><td><small>${accs}</small></td><td>${fmtFecha(v.ultima)}</td><td><button class="btn btn-sm btn-primary" onclick="filtrarAuditoriaPorUsuario('${id}')"><i class="fas fa-filter"></i> Ver</button></td></tr>`;}).join('')}</tbody></table></div>`;}
+function filtrarAuditoriaPorUsuario(usuario){const sel=document.getElementById('audUsuario');if(sel){sel.value=usuario;renderTablaAuditoria();toast('Filtrando actividad de '+usuario,'info');}}
 function exportarAuditoriaExcel(){const l=_filtrarAuditoria();if(l.length===0){toast('Sin registros','warning');return;}const d=l.map(a=>({Fecha:a.fechaHora,Usuario:a.usuarioNombre||'',UsuarioId:a.usuarioId||'',Accion:a.accion||'',Modulo:a.modulo||'',Descripcion:a.descripcion||'',Motivo:a.motivo||'',DocumentoId:a.documentoId||''}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d),'Auditoría');XLSX.writeFile(wb,`auditoria-${hoyFecha()}.xlsx`);toast('Auditoría exportada a Excel','success');}
 function exportarAuditoriaPDF(){const l=_filtrarAuditoria();if(l.length===0){toast('Sin registros','warning');return;}const {jsPDF}=window.jspdf;const doc=new jsPDF('landscape');doc.setFontSize(16);doc.text('Auditoría — '+STATE.config.empresa,14,15);doc.setFontSize(10);doc.text(`Generado: ${new Date().toLocaleString('es-VE')} | Registros: ${l.length}`,14,23);doc.autoTable({head:[['Fecha','Usuario','Acción','Módulo','Descripción','Motivo']],body:l.slice(0,500).map(a=>[fmtFecha(a.fechaHora),(a.usuarioNombre||a.usuarioId||''),a.accion||'',a.modulo||'',(a.descripcion||'').substring(0,60),(a.motivo||'').substring(0,40)]),startY:30,headStyles:{fillColor:[26,26,26]},styles:{fontSize:7}});doc.save(`auditoria-${hoyFecha()}.pdf`);toast('Auditoría exportada a PDF','success');}
 
@@ -1135,13 +688,7 @@ async function init(){
     const fbOk=initFirebase();console.log('[JOJ] Firebase:',fbOk?'activo':'modo local');
     const cargado=await cargarTodo();
     if(!cargado||STATE.usuarios.length===0){await limpiarYCrearUsuarios();}
-    else{
-      let crear=false;for(const u of USUARIOS_INICIALES){const ex=STATE.usuarios.find(x=>x.usuario===u.usuario);if(!ex){crear=true;break;}}
-      if(crear)await limpiarYCrearUsuarios();
-      /* Asegurar que erojas tenga rol admin (migración automática de datos viejos) */
-      const er=STATE.usuarios.find(x=>x.usuario==='erojas');
-      if(er&&er.rol!=='admin'){er.rol='admin';await guardarTodo();}
-    }
+    else{let crear=false;for(const u of USUARIOS_INICIALES){const ex=STATE.usuarios.find(x=>x.usuario===u.usuario);if(!ex){crear=true;break;}}if(crear)await limpiarYCrearUsuarios();const er=STATE.usuarios.find(x=>x.usuario==='erojas');if(er&&er.rol!=='admin'){er.rol='admin';await guardarTodo();}}
     if(STATE.productos.length>0){const dupAntes=contarDuplicados();if(dupAntes.length>0){const r=fusionarDuplicados();console.log('[JOJ] Duplicados fusionados en arranque:',r.eliminados,'quedan',r.total);await guardarTodo();}}
     cargarDropdownLogin();
     if(FB.activo)iniciarSyncTiempoReal();
